@@ -22,6 +22,21 @@ def get_medicine(medicine_id):
         conn.close()
 
 
+def get_medicine_by_barcode(barcode):
+    """Exact barcode lookup for an active medicine. Returns a dict or None."""
+    barcode = (barcode or "").strip()
+    if not barcode:
+        return None
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            "SELECT * FROM medicines WHERE barcode = ? AND is_active = 1",
+            (barcode,),
+        ).fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
 def adjust_quantity(medicine_id, delta, conn=None):
     """
     Add (delta > 0) or remove (delta < 0) stock and return the new quantity.
