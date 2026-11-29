@@ -1,101 +1,50 @@
+import os
 import sqlite3
+import tempfile
 import unittest
 from unittest.mock import patch
 
+from app.db import get_connection, init_db
 from supplier_purchase_management import SupplierPurchaseManager
 
 
 class TestSupplierPurchaseManager(unittest.TestCase):
     def setUp(self):
-        self.conn = sqlite3.connect(":memory:")
-        self.conn.row_factory = sqlite3.Row
-        self.conn.execute("PRAGMA foreign_keys = ON")
+        self.db_fd, self.db_path = tempfile.mkstemp(suffix=".db")
+        os.close(self.db_fd)
 
-        self.conn.executescript(
-            """
-            CREATE TABLE medicines (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL,
-                category TEXT NOT NULL,
-                price REAL NOT NULL,
-                quantity INTEGER NOT NULL DEFAULT 0,
-                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-            );
+        self.db_patcher = patch("app.db.DB_PATH", self.db_path)
+        self.db_patcher.start()
 
-            CREATE TABLE suppliers (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL,
-                phone TEXT,
-                email TEXT,
-                address TEXT,
-                is_active INTEGER NOT NULL DEFAULT 1,
-                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-            );
+        init_db()
 
-            CREATE TABLE purchases (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                supplier_id INTEGER NOT NULL REFERENCES suppliers(id),
-                medicine_id INTEGER NOT NULL REFERENCES medicines(id),
-                quantity INTEGER NOT NULL,
-                unit_price REAL NOT NULL,
-                total_cost REAL NOT NULL,
-                arrived INTEGER NOT NULL DEFAULT 1,
-                stock_updated INTEGER NOT NULL DEFAULT 0,
-                purchased_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                arrived_at TEXT
-            );
-            """
-        )
+        conn = get_connection()
+        try:
+            with open("app/sql/02_suppliers_and_purchases.sql", "r", encoding="utf-8") as f:
+                conn.executescript(f.read())
 
-        cur = self.conn.execute(
-            "INSERT INTO medicines (name, category, price, quantity) VALUES (?, ?, ?, ?)",
-            ("Augmentin 1g", "Antibiotic", 95.0, 20),
-        )
-        self.augmentin_id = cur.lastrowid
-
-        cur2 = self.conn.execute(
-            "INSERT INTO medicines (name, category, price, quantity) VALUES (?, ?, ?, ?)",
-            ("Cataflam", "Analgesic", 45.0, 10),
-        )
-        self.cataflam_id = cur2.lastrowid
-        self.conn.commit()
-
-        class NonClosingConnection:
-            def __init__(self, real_conn):
-                self._real_conn = real_conn
-
-            def close(self):
-                pass
-
-            def __getattr__(self, item):
-                return getattr(self._real_conn, item)
-
-        def fake_adjust_quantity(medicine_id, delta, conn=None):
-            target_conn = conn or self.conn
-            target_conn.execute(
-                """
-                UPDATE medicines
-                SET quantity = quantity + ?,
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE id = ?
-                """,
-                (delta, medicine_id),
+            cur = conn.execute(
+                "INSERT INTO medicines (name, category, price, quantity) VALUES (?, ?, ?, ?)",
+                ("Augmentin 1g", "Antibiotic", 95.0, 20),
             )
+            self.augmentin_id = cur.lastrowid
 
-        self.adjust_patcher = patch(
-            "supplier_purchase_management.adjust_quantity",
-            side_effect=fake_adjust_quantity,
-        )
-        self.adjust_patcher.start()
+            cur2 = conn.execute(
+                "INSERT INTO medicines (name, category, price, quantity) VALUES (?, ?, ?, ?)",
+                ("Cataflam", "Analgesic", 45.0, 10),
+            )
+            self.cataflam_id = cur2.lastrowid
+            conn.commit()
+        finally:
+            conn.close()
 
-        self.manager = SupplierPurchaseManager(
-            connection_factory=lambda: NonClosingConnection(self.conn)
-        )
+        self.manager = SupplierPurchaseManager(connection_factory=get_connection)
         self.supplier = self.manager.add_supplier("El Ezaby Distribution", "01098765432")
 
     def tearDown(self):
-        self.adjust_patcher.stop()
-        self.conn.close()
+        self.db_patcher.stop()
+        if os.path.exists(self.db_path):
+            os.remove(self.db_path)
 
     def test_add_and_list_suppliers(self):
         suppliers = self.manager.list_suppliers()
@@ -183,7 +132,11 @@ class TestSupplierPurchaseManager(unittest.TestCase):
                     arrived=True,
                 )
 
-        purchases_count = self.conn.execute("SELECT COUNT(*) FROM purchases").fetchone()[0]
+        conn = get_connection()
+        try:
+            purchases_count = conn.execute("SELECT COUNT(*) FROM purchases").fetchone()[0]
+        finally:
+            conn.close()
         self.assertEqual(purchases_count, 0)
         self.assertEqual(self.manager.get_medicine_stock(self.augmentin_id), 20)
 
