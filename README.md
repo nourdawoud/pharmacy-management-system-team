@@ -9,10 +9,10 @@ Create and activate a virtual environment:
 python -m venv venv
 
 # Windows PowerShell
-venv\\Scripts\\Activate.ps1
+venv\Scripts\Activate.ps1
 
 # Windows Command Prompt
-venv\\Scripts\\activate.bat
+venv\Scripts\activate.bat
 
 # macOS / Linux
 source venv/bin/activate
