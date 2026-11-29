@@ -1,0 +1,75 @@
+{% extends "medicines/base.html" %}
+{% block title %}{{ "Add medicine" if mode == "create" else "Edit " ~ medicine.name }}{% endblock %}
+{% block head %}
+<style>
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+          padding: 1.5rem; max-width: 46rem; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.25rem; }
+  .field.wide { grid-column: 1 / -1; }
+  label { display: block; font-weight: 600; margin-bottom: .25rem; }
+  input, textarea { width: 100%; padding: .5rem .7rem; font: inherit; color: var(--ink);
+        background: var(--page); border: 1px solid var(--line); border-radius: 6px; }
+  textarea { min-height: 5.5rem; resize: vertical; }
+  input[aria-invalid=true], textarea[aria-invalid=true] { border-color: var(--danger); }
+  .hint { color: var(--muted); font-size: .88rem; margin: .25rem 0 0; }
+  .error { color: var(--danger); font-size: .92rem; margin: .25rem 0 0; font-weight: 600; }
+  .readonly { padding: .5rem 0; }
+  .actions { display: flex; gap: .75rem; margin-top: 1.5rem; }
+  @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% macro field(name, label, type="text", required=False, hint="", wide=False, inputmode="", step="") %}
+  {% set value = form.get(name) %}
+  <div class="field{% if wide %} wide{% endif %}">
+    <label for="f-{{ name }}">{{ label }}{% if not required %} <span class="muted">(optional)</span>{% endif %}</label>
+    <input id="f-{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ '' if value is none else value }}"
+           {% if required %}required{% endif %}
+           {% if inputmode %}inputmode="{{ inputmode }}"{% endif %}
+           {% if step %}step="{{ step }}" min="0"{% endif %}
+           {% if errors.get(name) %}aria-invalid="true" aria-describedby="e-{{ name }}"{% endif %}>
+    {% if errors.get(name) %}<p class="error" id="e-{{ name }}">{{ errors[name] }}</p>
+    {% elif hint %}<p class="hint">{{ hint }}</p>{% endif %}
+  </div>
+{% endmacro %}
+
+{% block content %}
+<div class="page-head">
+  <h1>{{ "Add medicine" if mode == "create" else "Edit medicine" }}</h1>
+  <a class="btn" href="{{ url_for('medicines.list_page') }}">Back to medicines</a>
+</div>
+
+<form class="card" method="post" novalidate
+      action="{{ url_for('medicines.create_page') if mode == 'create' else url_for('medicines.edit_page', medicine_id=medicine.id) }}">
+  {% if errors.get('_') %}<p class="error">{{ errors['_'] }}</p>{% endif %}
+  <div class="grid">
+    {{ field("name", "Name", required=True, wide=True) }}
+    {{ field("category", "Category", required=True) }}
+    {{ field("price", "Price", required=True, inputmode="decimal", hint="For example 25.50") }}
+    {{ field("generic_name", "Generic name") }}
+    {{ field("manufacturer", "Manufacturer") }}
+    {{ field("barcode", "Barcode", hint="Letters, digits and hyphens. Must be unique.") }}
+    {{ field("batch_number", "Batch number") }}
+    {% if mode == "create" %}
+      {{ field("quantity", "Initial stock", inputmode="numeric", hint="Defaults to 0. Later changes come from purchases and sales.") }}
+    {% else %}
+      <div class="field">
+        <label>Stock</label>
+        <p class="readonly">{{ medicine.quantity }}</p>
+        <p class="hint">Stock changes through purchases and sales, not here.</p>
+      </div>
+    {% endif %}
+    {{ field("reorder_level", "Reorder level", inputmode="numeric", hint="Low-stock alerts start at this quantity. Defaults to 10.") }}
+    {{ field("expiry_date", "Expiry date", type="date") }}
+    <div class="field wide">
+      <label for="f-description">Description <span class="muted">(optional)</span></label>
+      <textarea id="f-description" name="description" {% if errors.get('description') %}aria-invalid="true" aria-describedby="e-description"{% endif %}>{{ form.get('description') or '' }}</textarea>
+      {% if errors.get('description') %}<p class="error" id="e-description">{{ errors['description'] }}</p>{% endif %}
+    </div>
+  </div>
+  <div class="actions">
+    <button class="btn btn-primary" type="submit">{{ "Add medicine" if mode == "create" else "Save changes" }}</button>
+    <a class="btn" href="{{ url_for('medicines.list_page') }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}
