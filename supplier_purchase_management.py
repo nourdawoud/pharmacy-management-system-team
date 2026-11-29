@@ -1,109 +1,263 @@
 from datetime import datetime
+from typing import Callable, Optional
+import sqlite3
+
+from app.db import get_connection
 
 
 class SupplierPurchaseManager:
-    def __init__(self):
-        # suppliers: {supplier_id: {"name": str, "phone": str}}
-        self.suppliers = {}
-        # medicines_stock: {medicine_name: quantity}
-        self.medicines_stock = {}
-        # purchases: list of purchase records
-        self.purchases = []
-        self._next_supplier_id = 1
-        self._next_purchase_id = 1
+    def __init__(self, connection_factory: Callable[[], sqlite3.Connection] = get_connection):
+        self._get_connection = connection_factory
+
+    def _connect(self) -> sqlite3.Connection:
+        conn = self._get_connection()
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        return conn
 
     # 1. Managing Suppliers
-    def add_supplier(self, name: str, phone: str) -> dict:
-        supplier_id = self._next_supplier_id
-        self._next_supplier_id += 1
-        supplier = {
-            "id": supplier_id,
-            "name": name.strip(),
-            "phone": phone.strip(),
-        }
-        self.suppliers[supplier_id] = supplier
-        return supplier
+    def add_supplier(
+        self,
+        name: str,
+        phone: Optional[str] = None,
+        email: Optional[str] = None,
+        address: Optional[str] = None,
+    ) -> dict:
+        clean_name = name.strip()
+        if not clean_name:
+            raise ValueError("Supplier name is required.")
 
-    def list_suppliers(self) -> list:
-        return list(self.suppliers.values())
+        conn = self._connect()
+        try:
+            cursor = conn.execute(
+                """
+                INSERT INTO suppliers (name, phone, email, address)
+                VALUES (?, ?, ?, ?)
+                """,
+                (
+                    clean_name,
+                    phone.strip() if phone else None,
+                    email.strip() if email else None,
+                    address.strip() if address else None,
+                ),
+            )
+            conn.commit()
+            supplier_id = cursor.lastrowid
+            row = conn.execute(
+                "SELECT * FROM suppliers WHERE id = ?",
+                (supplier_id,),
+            ).fetchone()
+            return dict(row)
+        finally:
+            conn.close()
 
-    # 2 & 3. Recording Medicine Purchases & Updating Stock on Arrival
+    def list_suppliers(self, active_only: bool = True) -> list:
+        conn = self._connect()
+        try:
+            if active_only:
+                rows = conn.execute(
+                    "SELECT * FROM suppliers WHERE is_active = 1 ORDER BY id ASC"
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM suppliers ORDER BY id ASC"
+                ).fetchall()
+            return [dict(row) for row in rows]
+        finally:
+            conn.close()
+
+    # 2 & 3. Recording Medicine Purchases & Updating Shared DB Stock
     def record_purchase(
         self,
         supplier_id: int,
-        medicine_name: str,
+        medicine_id: int,
         quantity: int,
         unit_price: float,
         arrived: bool = True,
     ) -> dict:
-        if supplier_id not in self.suppliers:
-            raise ValueError(f"Supplier ID {supplier_id} not found.")
         if quantity <= 0:
             raise ValueError("Quantity must be greater than zero.")
         if unit_price < 0:
             raise ValueError("Unit price cannot be negative.")
 
-        med_key = medicine_name.strip().lower()
         total_cost = round(quantity * unit_price, 2)
+        arrived_flag = 1 if arrived else 0
+        stock_updated_flag = 1 if arrived else 0
+        arrived_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S") if arrived else None
 
-        purchase_record = {
-            "purchase_id": self._next_purchase_id,
-            "supplier_id": supplier_id,
-            "supplier_name": self.suppliers[supplier_id]["name"],
-            "medicine_name": medicine_name.strip(),
-            "quantity": quantity,
-            "unit_price": unit_price,
-            "total_cost": total_cost,
-            "arrived": arrived,
-            "stock_updated": arrived,
-            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        }
-        self._next_purchase_id += 1
+        conn = self._connect()
+        try:
+            supplier = conn.execute(
+                "SELECT id FROM suppliers WHERE id = ? AND is_active = 1",
+                (supplier_id,),
+            ).fetchone()
+            if not supplier:
+                raise ValueError(f"Active supplier ID {supplier_id} not found.")
 
-        if arrived:
-            self.medicines_stock[med_key] = self.medicines_stock.get(med_key, 0) + quantity
+            medicine = conn.execute(
+                "SELECT id, quantity FROM medicines WHERE id = ?",
+                (medicine_id,),
+            ).fetchone()
+            if not medicine:
+                raise ValueError(f"Medicine ID {medicine_id} not found.")
 
-        self.purchases.append(purchase_record)
-        return purchase_record
+            cursor = conn.execute(
+                """
+                INSERT INTO purchases (
+                    supplier_id,
+                    medicine_id,
+                    quantity,
+                    unit_price,
+                    total_cost,
+                    arrived,
+                    stock_updated,
+                    arrived_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    supplier_id,
+                    medicine_id,
+                    quantity,
+                    unit_price,
+                    total_cost,
+                    arrived_flag,
+                    stock_updated_flag,
+                    arrived_at,
+                ),
+            )
+
+            if arrived:
+                conn.execute(
+                    """
+                    UPDATE medicines
+                    SET quantity = quantity + ?,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE id = ?
+                    """,
+                    (quantity, medicine_id),
+                )
+
+            conn.commit()
+            purchase_id = cursor.lastrowid
+            row = conn.execute(
+                """
+                SELECT
+                    p.*,
+                    s.name AS supplier_name,
+                    m.name AS medicine_name,
+                    m.quantity AS current_medicine_quantity
+                FROM purchases p
+                JOIN suppliers s ON s.id = p.supplier_id
+                JOIN medicines m ON m.id = p.medicine_id
+                WHERE p.id = ?
+                """,
+                (purchase_id,),
+            ).fetchone()
+            return dict(row)
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
     def mark_purchase_arrived(self, purchase_id: int) -> dict:
-        for record in self.purchases:
-            if record["purchase_id"] == purchase_id:
-                if record["stock_updated"]:
-                    return record
-                med_key = record["medicine_name"].lower()
-                self.medicines_stock[med_key] = (
-                    self.medicines_stock.get(med_key, 0) + record["quantity"]
+        conn = self._connect()
+        try:
+            purchase = conn.execute(
+                "SELECT * FROM purchases WHERE id = ?",
+                (purchase_id,),
+            ).fetchone()
+            if not purchase:
+                raise ValueError(f"Purchase ID {purchase_id} not found.")
+
+            if purchase["stock_updated"] == 0:
+                conn.execute(
+                    """
+                    UPDATE medicines
+                    SET quantity = quantity + ?,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE id = ?
+                    """,
+                    (purchase["quantity"], purchase["medicine_id"]),
                 )
-                record["arrived"] = True
-                record["stock_updated"] = True
-                return record
-        raise ValueError(f"Purchase ID {purchase_id} not found.")
+                conn.execute(
+                    """
+                    UPDATE purchases
+                    SET arrived = 1,
+                        stock_updated = 1,
+                        arrived_at = COALESCE(arrived_at, CURRENT_TIMESTAMP)
+                    WHERE id = ?
+                    """,
+                    (purchase_id,),
+                )
+                conn.commit()
 
-    # 4. Tracking Purchase History
-    def get_purchase_history(self, supplier_id: int = None) -> list:
-        if supplier_id is None:
-            return list(self.purchases)
-        return [p for p in self.purchases if p["supplier_id"] == supplier_id]
+            row = conn.execute(
+                """
+                SELECT
+                    p.*,
+                    s.name AS supplier_name,
+                    m.name AS medicine_name,
+                    m.quantity AS current_medicine_quantity
+                FROM purchases p
+                JOIN suppliers s ON s.id = p.supplier_id
+                JOIN medicines m ON m.id = p.medicine_id
+                WHERE p.id = ?
+                """,
+                (purchase_id,),
+            ).fetchone()
+            return dict(row)
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
-    def get_stock(self) -> dict:
-        return dict(self.medicines_stock)
+    # 4. Tracking Purchase History & Current Stock
+    def get_purchase_history(
+        self,
+        supplier_id: Optional[int] = None,
+        medicine_id: Optional[int] = None,
+    ) -> list:
+        query = """
+            SELECT
+                p.*,
+                s.name AS supplier_name,
+                m.name AS medicine_name
+            FROM purchases p
+            JOIN suppliers s ON s.id = p.supplier_id
+            JOIN medicines m ON m.id = p.medicine_id
+            WHERE 1 = 1
+        """
+        params = []
 
+        if supplier_id is not None:
+            query += " AND p.supplier_id = ?"
+            params.append(supplier_id)
 
-if __name__ == "__main__":
-    manager = SupplierPurchaseManager()
+        if medicine_id is not None:
+            query += " AND p.medicine_id = ?"
+            params.append(medicine_id)
 
-    # Example usage
-    s1 = manager.add_supplier("Delta Pharma", "01012345678")
-    p1 = manager.record_purchase(
-        supplier_id=s1["id"],
-        medicine_name="Panadol Extra",
-        quantity=50,
-        unit_price=25.0,
-        arrived=True,
-    )
+        query += " ORDER BY p.id DESC"
 
-    print("Supplier added:", s1)
-    print("Purchase recorded:", p1)
-    print("Current stock:", manager.get_stock())
-    print("Purchase history:", manager.get_purchase_history())
+        conn = self._connect()
+        try:
+            rows = conn.execute(query, params).fetchall()
+            return [dict(row) for row in rows]
+        finally:
+            conn.close()
+
+    def get_medicine_stock(self, medicine_id: int) -> int:
+        conn = self._connect()
+        try:
+            row = conn.execute(
+                "SELECT quantity FROM medicines WHERE id = ?",
+                (medicine_id,),
+            ).fetchone()
+            if not row:
+                raise ValueError(f"Medicine ID {medicine_id} not found.")
+            return int(row["quantity"])
+        finally:
+            conn.close()
