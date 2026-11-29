@@ -1,8 +1,10 @@
 from datetime import datetime
-from typing import Callable, Optional
+import math
 import sqlite3
+from typing import Callable, Optional
 
 from app.db import get_connection
+from app.medicines import adjust_quantity
 
 
 class SupplierPurchaseManager:
@@ -15,7 +17,23 @@ class SupplierPurchaseManager:
         conn.execute("PRAGMA foreign_keys = ON")
         return conn
 
-    # 1. Managing Suppliers
+    @staticmethod
+    def _validate_positive_int(value: int, field_name: str) -> int:
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValueError(f"{field_name} must be a whole integer.")
+        if value <= 0:
+            raise ValueError(f"{field_name} must be greater than zero.")
+        return value
+
+    @staticmethod
+    def _validate_non_negative_number(value: float, field_name: str) -> float:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(f"{field_name} must be a valid finite number.")
+        numeric_value = float(value)
+        if not math.isfinite(numeric_value) or numeric_value < 0:
+            raise ValueError(f"{field_name} must be a finite non-negative number.")
+        return numeric_value
+
     def add_supplier(
         self,
         name: str,
@@ -66,7 +84,6 @@ class SupplierPurchaseManager:
         finally:
             conn.close()
 
-    # 2 & 3. Recording Medicine Purchases & Updating Shared DB Stock
     def record_purchase(
         self,
         supplier_id: int,
@@ -75,12 +92,12 @@ class SupplierPurchaseManager:
         unit_price: float,
         arrived: bool = True,
     ) -> dict:
-        if quantity <= 0:
-            raise ValueError("Quantity must be greater than zero.")
-        if unit_price < 0:
-            raise ValueError("Unit price cannot be negative.")
+        self._validate_positive_int(supplier_id, "Supplier ID")
+        self._validate_positive_int(medicine_id, "Medicine ID")
+        self._validate_positive_int(quantity, "Quantity")
+        valid_unit_price = self._validate_non_negative_number(unit_price, "Unit price")
 
-        total_cost = round(quantity * unit_price, 2)
+        total_cost = round(quantity * valid_unit_price, 2)
         arrived_flag = 1 if arrived else 0
         stock_updated_flag = 1 if arrived else 0
         arrived_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S") if arrived else None
@@ -119,7 +136,7 @@ class SupplierPurchaseManager:
                     supplier_id,
                     medicine_id,
                     quantity,
-                    unit_price,
+                    valid_unit_price,
                     total_cost,
                     arrived_flag,
                     stock_updated_flag,
@@ -128,15 +145,7 @@ class SupplierPurchaseManager:
             )
 
             if arrived:
-                conn.execute(
-                    """
-                    UPDATE medicines
-                    SET quantity = quantity + ?,
-                        updated_at = CURRENT_TIMESTAMP
-                    WHERE id = ?
-                    """,
-                    (quantity, medicine_id),
-                )
+                adjust_quantity(medicine_id, quantity, conn=conn)
 
             conn.commit()
             purchase_id = cursor.lastrowid
@@ -162,6 +171,8 @@ class SupplierPurchaseManager:
             conn.close()
 
     def mark_purchase_arrived(self, purchase_id: int) -> dict:
+        self._validate_positive_int(purchase_id, "Purchase ID")
+
         conn = self._connect()
         try:
             purchase = conn.execute(
@@ -172,15 +183,7 @@ class SupplierPurchaseManager:
                 raise ValueError(f"Purchase ID {purchase_id} not found.")
 
             if purchase["stock_updated"] == 0:
-                conn.execute(
-                    """
-                    UPDATE medicines
-                    SET quantity = quantity + ?,
-                        updated_at = CURRENT_TIMESTAMP
-                    WHERE id = ?
-                    """,
-                    (purchase["quantity"], purchase["medicine_id"]),
-                )
+                adjust_quantity(purchase["medicine_id"], purchase["quantity"], conn=conn)
                 conn.execute(
                     """
                     UPDATE purchases
@@ -214,7 +217,6 @@ class SupplierPurchaseManager:
         finally:
             conn.close()
 
-    # 4. Tracking Purchase History & Current Stock
     def get_purchase_history(
         self,
         supplier_id: Optional[int] = None,
@@ -233,10 +235,12 @@ class SupplierPurchaseManager:
         params = []
 
         if supplier_id is not None:
+            self._validate_positive_int(supplier_id, "Supplier ID")
             query += " AND p.supplier_id = ?"
             params.append(supplier_id)
 
         if medicine_id is not None:
+            self._validate_positive_int(medicine_id, "Medicine ID")
             query += " AND p.medicine_id = ?"
             params.append(medicine_id)
 
@@ -250,6 +254,8 @@ class SupplierPurchaseManager:
             conn.close()
 
     def get_medicine_stock(self, medicine_id: int) -> int:
+        self._validate_positive_int(medicine_id, "Medicine ID")
+
         conn = self._connect()
         try:
             row = conn.execute(
