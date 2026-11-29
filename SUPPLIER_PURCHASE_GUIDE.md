@@ -1,29 +1,17 @@
 # Supplier and Purchase Management Module
 
-This module handles supplier records, medicine purchase transactions, arrival stock updates, and purchase history tracking in Python.
+This module manages suppliers and medicine purchase orders connected to the shared SQLite database (`app/db.py` and `app/sql/02_suppliers_and_purchases.sql`).
 
-## File
-- `supplier_purchase_management.py`
+## Database Tables
+- `suppliers`: Stores supplier details (`id`, `name`, `phone`, `email`, `address`, `is_active`, `created_at`).
+- `purchases`: Stores purchase records linked to `suppliers(id)` and `medicines(id)`, including `quantity`, `unit_price`, `total_cost`, `arrived`, `stock_updated`, `purchased_at`, and `arrived_at`.
 
-## Available Methods in `SupplierPurchaseManager`
+## Key Features
+1. **Manage Suppliers**: Add suppliers and list active/all suppliers in the shared database.
+2. **Record Purchases by Medicine ID**: Link each purchase directly to `medicine_id` in the `medicines` table and validate active supplier and existing medicine records.
+3. **Automatic Stock Updates on Arrival**: Increment `medicines.quantity` and update `medicines.updated_at` in the shared database when a purchase arrives immediately (`arrived=True`) or later via `mark_purchase_arrived(purchase_id)`.
+4. **Purchase History & Stock Lookup**: Query purchase history (optionally filtered by `supplier_id` or `medicine_id`) and check current medicine stock.
 
-| Method | Parameters | Description |
-| :--- | :--- | :--- |
-| `add_supplier(name, phone)` | `name: str`, `phone: str` | Adds a new supplier and returns its record with a unique `id`. |
-| `list_suppliers()` | None | Returns a list of all registered suppliers. |
-| `record_purchase(supplier_id, medicine_name, quantity, unit_price, arrived=True)` | `supplier_id: int`, `medicine_name: str`, `quantity: int`, `unit_price: float`, `arrived: bool` | Records a medicine purchase and updates stock if `arrived=True`. |
-| `mark_purchase_arrived(purchase_id)` | `purchase_id: int` | Marks a pending purchase as arrived and adds its quantity to stock once. |
-| `get_purchase_history(supplier_id=None)` | `supplier_id: int \| None` | Returns all purchases or filters purchase history by supplier ID. |
-| `get_stock()` | None | Returns a dictionary of current medicine quantities in stock. |
-
-## Quick Example
-
-```python
-from supplier_purchase_management import SupplierPurchaseManager
-
-manager = SupplierPurchaseManager()
-supplier = manager.add_supplier("Delta Pharma", "01012345678")
-manager.record_purchase(supplier["id"], "Panadol Extra", 50, 25.0, arrived=True)
-
-print(manager.get_stock())
-print(manager.get_purchase_history())
+## Running Unit Tests
+```bash
+python -m unittest test_supplier_purchase_management.py
