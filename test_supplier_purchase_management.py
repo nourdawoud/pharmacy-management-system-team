@@ -140,6 +140,37 @@ class TestSupplierPurchaseManager(unittest.TestCase):
         self.assertEqual(purchases_count, 0)
         self.assertEqual(self.manager.get_medicine_stock(self.augmentin_id), 20)
 
+    def test_mark_purchase_arrived_rollback_when_stock_adjustment_fails(self):
+        purchase = self.manager.record_purchase(
+            supplier_id=self.supplier["id"],
+            medicine_id=self.cataflam_id,
+            quantity=5,
+            unit_price=35.0,
+            arrived=False,
+        )
+        self.assertEqual(self.manager.get_medicine_stock(self.cataflam_id), 10)
+
+        with patch(
+            "supplier_purchase_management.adjust_quantity",
+            side_effect=RuntimeError("Stock adjustment failed"),
+        ):
+            with self.assertRaises(RuntimeError):
+                self.manager.mark_purchase_arrived(purchase["id"])
+
+        conn = get_connection()
+        try:
+            row = conn.execute(
+                "SELECT arrived, stock_updated FROM purchases WHERE id = ?",
+                (purchase["id"],),
+            ).fetchone()
+        finally:
+            conn.close()
+
+        self.assertIsNotNone(row)
+        self.assertEqual(row["arrived"], 0)
+        self.assertEqual(row["stock_updated"], 0)
+        self.assertEqual(self.manager.get_medicine_stock(self.cataflam_id), 10)
+
     def test_purchase_history_tracking(self):
         self.manager.record_purchase(self.supplier["id"], self.augmentin_id, 10, 75.0)
         self.manager.record_purchase(self.supplier["id"], self.cataflam_id, 15, 35.0)
