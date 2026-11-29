@@ -67,7 +67,10 @@ def create_inventory_blueprint(get_db):
     @inventory.get("/inventory")
     def inventory_page():
         connection = get_db()
-        status = get_inventory_status(connection)
-        return render_template("inventory.html", **status)
+        try:
+            status = get_inventory_status(connection)
+            return render_template("inventory.html", **status)
+        finally:
+            connection.close()
 
     return inventory
