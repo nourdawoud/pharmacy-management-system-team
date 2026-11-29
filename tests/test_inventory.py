@@ -42,8 +42,8 @@ def test_inventory_alert_groups():
     assert [item["name"] for item in result["low_stock"]] == ["Low stock"]
     assert [item["name"] for item in result["expired"]] == ["Expired"]
     assert [item["name"] for item in result["expiring_soon"]] == [
-        "Expiring today",
         "Expiring soon",
+        "Expiring today",
     ]
     assert len(result["medicines"]) == 6
     connection.close()
