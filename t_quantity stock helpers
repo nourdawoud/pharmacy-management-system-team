@@ -1,0 +1,12 @@
+  feature/medicine-management[m
+  feature/medicine-schema[m
+* [32mfeature/medicine-stock-helper[m
+  main[m
+  [31mremotes/origin/HEAD[m -> origin/main
+  [31mremotes/origin/feature/auth-dashboard[m
+  [31mremotes/origin/feature/inventory-alerts[m
+  [31mremotes/origin/feature/medicine-management[m
+  [31mremotes/origin/feature/medicine-schema[m
+  [31mremotes/origin/feature/sales-billing[m
+  [31mremotes/origin/feature/supplier-purchases[m
+  [31mremotes/origin/main[m
