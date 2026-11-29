@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Inventory & Alerts</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 2rem; color: #222; }
+        h1, h2 { margin-bottom: .6rem; }
+        .summary { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1.2rem 0 2rem; }
+        .summary article { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; min-width: 150px; }
+        .summary strong { display: block; font-size: 1.8rem; margin-top: .4rem; }
+        section { margin: 2rem 0; }
+        table { border-collapse: collapse; width: 100%; margin-top: .8rem; }
+        th, td { border: 1px solid #ddd; padding: .7rem; text-align: left; }
+        th { background: #f4f4f4; }
+        .empty { color: #666; }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>Inventory & Alerts</h1>
+        <p>Stock and expiry overview as of {{ as_of.strftime("%Y-%m-%d") }}.</p>
+
+        <div class="summary">
+            <article>Medicines<strong>{{ medicines|length }}</strong></article>
+            <article>Low stock<strong>{{ low_stock|length }}</strong></article>
+            <article>Expired<strong>{{ expired|length }}</strong></article>
+            <article>Expiring within {{ near_expiry_days }} days<strong>{{ expiring_soon|length }}</strong></article>
+        </div>
+
+        <section>
+            <h2>Low-stock medicines</h2>
+            {% if low_stock %}
+            <table>
+                <thead><tr><th>Medicine</th><th>Quantity</th><th>Reorder level</th></tr></thead>
+                <tbody>
+                {% for medicine in low_stock %}
+                    <tr>
+                        <td>{{ medicine.name }}</td>
+                        <td>{{ medicine.quantity }}</td>
+                        <td>{{ medicine.reorder_level }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p class="empty">No medicines are currently below their reorder level.</p>
+            {% endif %}
+        </section>
+
+        <section>
+            <h2>Expired medicines</h2>
+            {% if expired %}
+            <table>
+                <thead><tr><th>Medicine</th><th>Expiry date</th><th>Quantity</th></tr></thead>
+                <tbody>
+                {% for medicine in expired %}
+                    <tr>
+                        <td>{{ medicine.name }}</td>
+                        <td>{{ medicine.expiry_date }}</td>
+                        <td>{{ medicine.quantity }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p class="empty">No expired medicines found.</p>
+            {% endif %}
+        </section>
+
+        <section>
+            <h2>Expiring soon</h2>
+            {% if expiring_soon %}
+            <table>
+                <thead><tr><th>Medicine</th><th>Expiry date</th><th>Quantity</th></tr></thead>
+                <tbody>
+                {% for medicine in expiring_soon %}
+                    <tr>
+                        <td>{{ medicine.name }}</td>
+                        <td>{{ medicine.expiry_date }}</td>
+                        <td>{{ medicine.quantity }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p class="empty">No medicines are expiring within the next {{ near_expiry_days }} days.</p>
+            {% endif %}
+        </section>
+    </main>
+</body>
+</html>
