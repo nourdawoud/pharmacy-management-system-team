@@ -1,0 +1,97 @@
+{% extends "medicines/base.html" %}
+{% block title %}{{ "Deactivated medicines" if show == "inactive" else "Medicines" }}{% endblock %}
+{% block head %}
+<style>
+  .toolbar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-bottom: 1rem; }
+  .toolbar form { display: flex; gap: .5rem; flex: 1 1 22rem; }
+  .toolbar input[type=search] { flex: 1; min-width: 0; padding: .5rem .75rem; font: inherit;
+        border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+  .tabs { display: flex; gap: .25rem; }
+  .tabs a { padding: .4rem .8rem; border-radius: 6px; text-decoration: none; color: var(--muted); }
+  .tabs a[aria-current=page] { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+  .table-scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line);
+                  border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; min-width: 760px; }
+  th, td { padding: .65rem .85rem; text-align: left; border-bottom: 1px solid var(--line);
+           vertical-align: baseline; }
+  th { font-weight: 600; color: var(--muted); font-size: .9rem; white-space: nowrap; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover { background: var(--accent-soft); }
+  td.name { font-weight: 600; }
+  td.name small { display: block; font-weight: 400; color: var(--muted); }
+  td.code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .92rem; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.actions { white-space: nowrap; text-align: right; }
+  td.actions form { display: inline; }
+  .empty { padding: 2.5rem 1rem; text-align: center; color: var(--muted); }
+</style>
+{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ "Deactivated medicines" if show == "inactive" else "Medicines" }}</h1>
+  {% if show == "active" %}<a class="btn btn-primary" href="{{ url_for('medicines.create_page') }}">Add medicine</a>{% endif %}
+</div>
+
+<div class="toolbar">
+  <form method="get" action="{{ url_for('medicines.list_page') }}" role="search">
+    <input type="search" name="q" value="{{ q }}" placeholder="Search name, generic name, barcode or category"
+           aria-label="Search medicines">
+    {% if show == "inactive" %}<input type="hidden" name="show" value="inactive">{% endif %}
+    <button class="btn" type="submit">Search</button>
+    {% if q %}<a class="btn" href="{{ url_for('medicines.list_page', show=show if show == 'inactive' else None) }}">Clear</a>{% endif %}
+  </form>
+  <div class="tabs">
+    <a href="{{ url_for('medicines.list_page', q=q or None) }}" {% if show == "active" %}aria-current="page"{% endif %}>Active</a>
+    <a href="{{ url_for('medicines.list_page', show='inactive', q=q or None) }}" {% if show == "inactive" %}aria-current="page"{% endif %}>Deactivated</a>
+  </div>
+</div>
+
+<p class="muted" aria-live="polite">
+  {{ medicines|length }} {{ "medicine" if medicines|length == 1 else "medicines" }}{% if q %} matching "{{ q }}"{% endif %}
+</p>
+
+<div class="table-scroll">
+{% if medicines %}
+  <table>
+    <thead>
+      <tr>
+        <th>Name</th><th>Barcode</th><th>Category</th>
+        <th class="num">Price</th><th class="num">Stock</th><th>Expires</th><th><span class="visually-hidden">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for m in medicines %}
+      <tr>
+        <td class="name">{{ m.name }}{% if m.generic_name %}<small>{{ m.generic_name }}</small>{% endif %}</td>
+        <td class="code">{{ m.barcode or "-" }}</td>
+        <td>{{ m.category }}</td>
+        <td class="num">{{ "%.2f"|format(m.price) }}</td>
+        <td class="num">{{ m.quantity }}</td>
+        <td>{{ m.expiry_date or "-" }}</td>
+        <td class="actions">
+          {% if show == "active" %}
+            <a class="btn btn-small" href="{{ url_for('medicines.edit_page', medicine_id=m.id) }}">Edit</a>
+            <form method="post" action="{{ url_for('medicines.deactivate', medicine_id=m.id) }}"
+                  onsubmit="return confirm('Deactivate this medicine? It will be hidden from lists but its history is kept.')">
+              <button class="btn btn-small btn-danger" type="submit">Deactivate</button>
+            </form>
+          {% else %}
+            <form method="post" action="{{ url_for('medicines.reactivate', medicine_id=m.id) }}">
+              <button class="btn btn-small" type="submit">Restore</button>
+            </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+{% elif q %}
+  <p class="empty">No medicines match "{{ q }}". Try a shorter name or a barcode.</p>
+{% elif show == "inactive" %}
+  <p class="empty">No deactivated medicines.</p>
+{% else %}
+  <p class="empty">No medicines yet. <a href="{{ url_for('medicines.create_page') }}">Add the first one</a>.</p>
+{% endif %}
+</div>
+<style>.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}</style>
+{% endblock %}
