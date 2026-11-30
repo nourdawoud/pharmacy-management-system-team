@@ -1,0 +1,75 @@
+"""Tests for integrated sales transactions and authenticated routes."""
+import pytest
+
+from app import create_app, db
+from app.auth import create_admin_user
+from app.medicines import InsufficientStockError, add_medicine
+from app.sales import InvalidSaleError, SaleNotFoundError, create_sale, get_receipt
+from tests.helpers import DatabaseTestCase
+
+
+class SalesIntegrationTests(DatabaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.app = create_app({"TESTING": True, "SECRET_KEY": "test-secret"})
+        self.client = self.app.test_client()
+        create_admin_user("admin", "test-password")
+        self.medicine_id = add_medicine({
+            "name": "Sales Test Medicine", "category": "Test",
+            "price": "25", "quantity": "10",
+        })
+
+    def login(self):
+        return self.client.post("/login", data={
+            "username": "admin", "password": "test-password"
+        }, follow_redirects=True)
+
+    def stock(self):
+        conn = db.get_connection()
+        try:
+            return conn.execute(
+                "SELECT quantity FROM medicines WHERE id = ?", (self.medicine_id,)
+            ).fetchone()["quantity"]
+        finally:
+            conn.close()
+
+    def test_sale_saves_receipt_and_deducts_stock(self):
+        sale_id = create_sale([{"medicine_id": self.medicine_id, "quantity": 2}])
+        receipt = get_receipt(sale_id)
+        self.assertEqual(receipt["total"], 50.0)
+        self.assertEqual(receipt["items"][0]["unit_price"], 25.0)
+        self.assertEqual(self.stock(), 8)
+
+    def test_invalid_quantity_is_rejected_without_sale(self):
+        with self.assertRaises(InvalidSaleError):
+            create_sale([{"medicine_id": self.medicine_id, "quantity": 0}])
+        self.assertEqual(self.stock(), 10)
+
+    def test_insufficient_stock_rolls_back_sale(self):
+        with self.assertRaises(InsufficientStockError):
+            create_sale([{"medicine_id": self.medicine_id, "quantity": 11}])
+        self.assertEqual(self.stock(), 10)
+        conn = db.get_connection()
+        try:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM sales").fetchone()[0], 0)
+        finally:
+            conn.close()
+
+    def test_browser_cannot_access_sales_or_receipt_without_login(self):
+        self.assertEqual(self.client.get("/sales").status_code, 302)
+        self.assertEqual(self.client.post("/sales/checkout", data={}).status_code, 302)
+
+    def test_authenticated_sales_page_and_checkout(self):
+        self.login()
+        response = self.client.get("/sales")
+        self.assertEqual(response.status_code, 200)
+        response = self.client.post("/sales/checkout", data={
+            "medicine_id": str(self.medicine_id), "quantity": "2"
+        }, follow_redirects=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Receipt", response.data)
+        self.assertEqual(self.stock(), 8)
+
+    def test_missing_receipt_returns_not_found(self):
+        with self.assertRaises(SaleNotFoundError):
+            get_receipt(999999)
