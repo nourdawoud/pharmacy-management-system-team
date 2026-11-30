@@ -44,8 +44,8 @@ class AuthDashboardTests(DatabaseTestCase):
 
         self.assertEqual(response.status_code, 200)
         html = response.get_data(as_text=True)
-        self.assertRegex(html, r"Expired Medicines</h6>\\s*<h2[^>]*>1</h2>")
-        self.assertRegex(html, r"Expiring Soon</h6>\\s*<h2[^>]*>2</h2>")
+        self.assertRegex(html, r"Expired Medicines</h6>\s*<h2[^>]*>1</h2>")
+        self.assertRegex(html, r"Expiring Soon</h6>\s*<h2[^>]*>2</h2>")
 
     def test_dashboard_daily_sales_uses_sale_date_column(self):
         today = date.today().isoformat()
@@ -62,8 +62,16 @@ class AuthDashboardTests(DatabaseTestCase):
         finally:
             conn.close()
 
+        conn = db.get_connection()
+        try:
+            user_id = conn.execute(
+                "SELECT id FROM users WHERE username = ?", ("admin",)
+            ).fetchone()["id"]
+        finally:
+            conn.close()
+
         with self.client.session_transaction() as session:
-            session["user_id"] = 1
+            session["user_id"] = user_id
             session["username"] = "admin"
             session["role"] = "admin"
 
