@@ -45,7 +45,7 @@ class AuthDashboardTests(DatabaseTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"Expired Medicines", response.data)
         self.assertIn(b"Expiring Soon", response.data)
-        self.assertIn(b">1</h2>", response.data)
+        self.assertIn(b">1</h2>", response.data)  # expired count\n        self.assertIn(b">2</h2>", response.data)  # expires today + within 30 days
         self.assertEqual(response.data.count(b"Expired"), 1)
 
     def test_dashboard_daily_sales_uses_sale_date_column(self):
