@@ -14,22 +14,25 @@ def make_database():
             name TEXT NOT NULL,
             quantity INTEGER NOT NULL,
             reorder_level INTEGER NOT NULL,
-            expiry_date TEXT
+            expiry_date TEXT,
+            is_active INTEGER NOT NULL DEFAULT 1
         )
         """
     )
     connection.executemany(
         """
-        INSERT INTO medicines (id, name, quantity, reorder_level, expiry_date)
-        VALUES (?, ?, ?, ?, ?)
+        INSERT INTO medicines
+            (id, name, quantity, reorder_level, expiry_date, is_active)
+        VALUES (?, ?, ?, ?, ?, ?)
         """,
         [
-            (1, "Low stock", 4, 5, "2027-02-01"),
-            (2, "Expired", 20, 5, "2026-05-01"),
-            (3, "Expiring today", 10, 5, "2026-11-29"),
-            (4, "Expiring soon", 10, 5, "2026-12-10"),
-            (5, "Normal", 10, 5, "2027-02-01"),
-            (6, "No expiry", 10, 5, None),
+            (1, "Low stock", 4, 5, "2027-02-01", 1),
+            (2, "Expired", 20, 5, "2026-05-01", 1),
+            (3, "Expiring today", 10, 5, "2026-11-29", 1),
+            (4, "Expiring soon", 10, 5, "2026-12-10", 1),
+            (5, "Normal", 10, 5, "2027-02-01", 1),
+            (6, "No expiry", 10, 5, None, 1),
+            (7, "Inactive medicine", 1, 5, "2026-11-29", 0),
         ],
     )
     return connection
@@ -46,6 +49,7 @@ def test_inventory_alert_groups():
         "Expiring today",
     ]
     assert len(result["medicines"]) == 6
+    assert "Inactive medicine" not in [item["name"] for item in result["medicines"]]
     connection.close()
 
 
