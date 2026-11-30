@@ -3,7 +3,7 @@ from flask import Blueprint, render_template
 
 
 def get_inventory_status(connection, as_of=None, near_expiry_days=30):
-    """Return medicine records grouped by stock and expiry status."""
+    """Return active medicine records grouped by stock and expiry status."""
     if near_expiry_days < 0:
         raise ValueError("near_expiry_days must be zero or greater")
 
@@ -14,6 +14,7 @@ def get_inventory_status(connection, as_of=None, near_expiry_days=30):
         """
         SELECT id, name, quantity, reorder_level, expiry_date
         FROM medicines
+        WHERE is_active = 1
         ORDER BY name COLLATE NOCASE
         """
     ).fetchall()
