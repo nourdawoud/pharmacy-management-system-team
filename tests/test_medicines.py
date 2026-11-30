@@ -309,20 +309,43 @@ class DeactivateMedicineTests(DatabaseTestCase):
         medicine_id = add_medicine(self.valid())
         deactivate_medicine(medicine_id)
         self.assertEqual(list_medicines(), [])
-        rows = self.run_sql("SELECT is_active FROM medicines WHERE id = ?", (medicine_id,))
-        self.assertEqual(len(rows), 1)          # still in the database
+        rows = self.run_sql(
+            "SELECT is_active FROM medicines WHERE id = ?",
+            (medicine_id,)
+        )
+        self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["is_active"], 0)
 
     def test_history_that_references_the_medicine_stays_valid(self):
-        medicine_id = add_medicine(self.valid(name="Sold once"))
-        self.run_sql("CREATE TABLE sale_items (id INTEGER PRIMARY KEY, "
-                     "medicine_id INTEGER NOT NULL REFERENCES medicines(id))")
-        self.run_sql("INSERT INTO sale_items (medicine_id) VALUES (?)", (medicine_id,))
-        deactivate_medicine(medicine_id)
-        rows = self.run_sql("SELECT m.name FROM sale_items s JOIN medicines m "
-                            "ON m.id = s.medicine_id")
-        self.assertEqual([row["name"] for row in rows], ["Sold once"])
+        from app.db import get_connection
 
+        medicine_id = add_medicine(self.valid(name="Sold once"))
+
+        conn = get_connection()
+        try:
+            sale_id = conn.execute(
+                "INSERT INTO sales (total) VALUES (?)",
+                (25.5,)
+            ).lastrowid
+
+            conn.execute(
+                """INSERT INTO sale_items
+                   (sale_id, medicine_id, quantity, unit_price, line_total)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (sale_id, medicine_id, 1, 25.5, 25.5)
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        deactivate_medicine(medicine_id)
+
+        rows = self.run_sql(
+            "SELECT m.name FROM sale_items s "
+            "JOIN medicines m ON m.id = s.medicine_id"
+        )
+
+        self.assertEqual([row["name"] for row in rows], ["Sold once"])
     def test_deactivate_twice_or_unknown_raises(self):
         medicine_id = add_medicine(self.valid())
         deactivate_medicine(medicine_id)
@@ -347,8 +370,6 @@ class DeactivateMedicineTests(DatabaseTestCase):
         deactivate_medicine(medicine_id)
         with self.assertRaises(MedicineNotFoundError):
             adjust_quantity(medicine_id, 1)
-
-
 class StockHelperTests(DatabaseTestCase):
     def test_add_and_remove_stock(self):
         medicine_id = add_medicine(self.valid(quantity="10"))
@@ -375,7 +396,7 @@ class StockHelperTests(DatabaseTestCase):
         conn = get_connection()
         try:
             adjust_quantity(medicine_id, -4, conn=conn)
-            conn.rollback()                       # the caller decides to abort
+            conn.rollback()
         finally:
             conn.close()
         self.assertEqual(get_medicine(medicine_id)["quantity"], 10)
@@ -395,9 +416,18 @@ class SeededDatabaseIntegrationTests(DatabaseTestCase):
         self.assertEqual(names, sorted(names, key=str.lower))
 
     def test_search_finds_seeded_medicines(self):
-        self.assertEqual([m["name"] for m in search_medicines("paracetamol")], ["Panadol 500mg"])
-        self.assertEqual(search_medicines("6221000010004")[0]["name"], "Zithromax 500mg")
-        self.assertEqual({m["category"] for m in search_medicines("antibiotics")}, {"Antibiotics"})
+        self.assertEqual(
+            [m["name"] for m in search_medicines("paracetamol")],
+            ["Panadol 500mg"]
+        )
+        self.assertEqual(
+            search_medicines("6221000010004")[0]["name"],
+            "Zithromax 500mg"
+        )
+        self.assertEqual(
+            {m["category"] for m in search_medicines("antibiotics")},
+            {"Antibiotics"}
+        )
 
     def test_seeded_barcode_cannot_be_reused(self):
         with self.assertRaises(ValidationError):
@@ -409,7 +439,3 @@ class SeededDatabaseIntegrationTests(DatabaseTestCase):
         self.assertEqual(search_medicines("Panadol"), [])
         self.assertEqual(len(list_medicines()), 9)
         self.assertEqual(len(list_medicines(status="all")), 10)
-
-
-if __name__ == "__main__":
-    unittest.main()

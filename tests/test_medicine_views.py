@@ -9,11 +9,23 @@ from app.medicines import add_medicine, deactivate_medicine, get_medicine, list_
 from tests.helpers import DatabaseTestCase
 
 
+
 class MedicineViewTestCase(DatabaseTestCase):
     def setUp(self):
         super().setUp()
-        self.app = create_app({"TESTING": True})
+        self.app = create_app({
+            "TESTING": True,
+            "SECRET_KEY": "test-secret"
+        })
         self.client = self.app.test_client()
+
+        from app.auth import create_admin_user
+        create_admin_user("admin", "correct-password")
+
+        self.client.post("/login", data={
+            "username": "admin",
+            "password": "correct-password"
+        })
 
     def page(self, url, **kwargs):
         return self.client.get(url, **kwargs).get_data(as_text=True)
@@ -31,11 +43,9 @@ class AppFactoryTests(MedicineViewTestCase):
         self.assertIsInstance(self.app, Flask)
         self.assertIn("medicines", self.app.blueprints)
 
-    def test_home_redirects_to_the_medicine_list(self):
+    def test_home_opens_the_dashboard(self):
         response = self.client.get("/")
-        self.assertEqual(response.status_code, 302)
-        self.assertTrue(response.headers["Location"].endswith("/medicines"))
-
+        self.assertEqual(response.status_code, 200)
     def test_create_app_builds_the_tables_on_a_fresh_database(self):
         self.assertEqual(self.client.get("/medicines").status_code, 200)
 
