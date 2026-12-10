@@ -14,11 +14,11 @@
     <div class="collapse navbar-collapse" id="mainNav">
       <div class="sidebar-section-label">WORKSPACE</div>
       <div class="navbar-nav me-auto">
-        <a class="nav-link active" href="{{ url_for('auth.dashboard') }}"><span class="nav-icon">⌂</span> Overview</a>
+        <a class="nav-link active" href="{{ url_for('auth.dashboard') }}"><span class="nav-icon">⌂</span> Dashboard</a>
         <a class="nav-link" href="{{ url_for('medicines.list_page') }}"><span class="nav-icon">▤</span> Medicines</a>
-        <a class="nav-link" href="{{ url_for('inventory.inventory_page') }}"><span class="nav-icon">▦</span> Inventory & alerts</a>
-        <a class="nav-link" href="{{ url_for('sales.sales_page') }}"><span class="nav-icon">↗</span> Sales & billing</a>
-        <a class="nav-link" href="{{ url_for('suppliers.index') }}"><span class="nav-icon">⇄</span> Suppliers & purchases</a>
+        <a class="nav-link" href="{{ url_for('inventory.inventory_page') }}"><span class="nav-icon">▦</span> Inventory & Alerts</a>
+        <a class="nav-link" href="{{ url_for('sales.sales_page') }}"><span class="nav-icon">↗</span> Sales & Billing</a>
+        <a class="nav-link" href="{{ url_for('suppliers.index') }}"><span class="nav-icon">⇄</span> Suppliers & Purchases</a>
       </div>
       <div class="sidebar-user"><div class="avatar">{{ username[:1]|upper }}</div><div class="user-meta"><strong>{{ username }}</strong><span>{{ role|title }}</span></div><form method="post" action="{{ url_for('auth.logout') }}" class="m-0"><button class="signout-link" title="Sign out" aria-label="Sign out">↪</button></form></div>
     </div>
@@ -32,8 +32,8 @@
   <section class="metric-grid">
     <article class="metric-card"><div class="metric-top"><span class="metric-icon purple">▤</span><span class="metric-caption">CATALOG</span></div><div class="metric-value">{{ total_medicines }}</div><div class="metric-label">Active medicines</div><div class="metric-foot">Available in your catalog</div></article>
     <article class="metric-card"><div class="metric-top"><span class="metric-icon rose">!</span><span class="metric-caption">ATTENTION</span></div><div class="metric-value">{{ low_stock_items|length }}</div><div class="metric-label">Low-stock medicines</div><div class="metric-foot">Items at or below reorder level</div></article>
-    <article class="metric-card"><div class="metric-top"><span class="metric-icon amber">◷</span><span class="metric-caption">EXPIRY WATCH</span></div><div class="metric-value">{{ expiring_count }}</div><div class="metric-label">Expiring in 30 days</div><div class="metric-foot">Review upcoming expirations</div></article>
-    <article class="metric-card"><div class="metric-top"><span class="metric-icon red">⌁</span><span class="metric-caption">EXPIRED</span></div><div class="metric-value">{{ expired_count }}</div><div class="metric-label">Expired medicines</div><div class="metric-foot">Remove from active stock</div></article>
+    <article class="metric-card expiry-metric"><div class="metric-top"><span class="metric-icon amber">◷</span><span class="metric-caption">EXPIRY WATCH</span></div><h6 class="metric-label expiry-label">Expiring Soon</h6><h2 class="metric-value expiry-value">{{ expiring_count }}</h2><div class="metric-foot">Review upcoming expirations</div></article>
+    <article class="metric-card expiry-metric"><div class="metric-top"><span class="metric-icon red">⌁</span><span class="metric-caption">EXPIRED</span></div><h6 class="metric-label expiry-label">Expired Medicines</h6><h2 class="metric-value expiry-value">{{ expired_count }}</h2><div class="metric-foot">Remove from active stock</div></article>
   </section>
 
   <section class="dashboard-grid">
