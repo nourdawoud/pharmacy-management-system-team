@@ -34,7 +34,7 @@ def get_inventory_status(connection, as_of=None, near_expiry_days=30):
         elif today <= expiry <= expiry_limit:
             expiring_soon.append(medicine)
     return {"medicines": medicines, "low_stock": low_stock, "expired": expired,
-            "expiring_soon": expiring_soon, "near_expiry_days": near_expiry_days, "as_of": today}
+            "expiring_soon": expiring_soon, "near_expiry_days": near_expiry_days, "as_of": today, "expiry_limit": expiry_limit}
 
 
 def create_inventory_blueprint(get_db):
