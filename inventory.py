@@ -4,22 +4,38 @@ from app.auth import login_required
 
 
 def get_inventory_status(connection, as_of=None, near_expiry_days=30):
-    """Return active medicine records grouped by stock and expiry status."""
+    """Return active medicine records grouped by stock and expiry status.
+
+    Optional catalog metadata is selected only when the connected database
+    schema provides it. This keeps the inventory service compatible with the
+    minimal schemas used by tests and with older local databases.
+    """
     if near_expiry_days < 0:
         raise ValueError("near_expiry_days must be zero or greater")
     today = as_of or date.today()
     expiry_limit = today + timedelta(days=near_expiry_days)
+
+    available_columns = {
+        row[1] for row in connection.execute("PRAGMA table_info(medicines)").fetchall()
+    }
+    base_columns = ["id", "name", "quantity", "reorder_level", "expiry_date"]
+    optional_columns = [
+        "generic_name", "category", "manufacturer", "batch_number", "price"
+    ]
+    selected_columns = base_columns + [
+        column for column in optional_columns if column in available_columns
+    ]
     rows = connection.execute(
-        """SELECT id, name, generic_name, category, manufacturer, batch_number, price, quantity, reorder_level, expiry_date
-           FROM medicines WHERE is_active = 1 ORDER BY name COLLATE NOCASE"""
+        "SELECT " + ", ".join(selected_columns) +
+        " FROM medicines WHERE is_active = 1 ORDER BY name COLLATE NOCASE"
     ).fetchall()
+
     medicines, low_stock, expired, expiring_soon = [], [], [], []
     for row in rows:
-        medicine = dict(row) if hasattr(row, "keys") else {
-            "id": row[0], "name": row[1], "generic_name": row[2], "category": row[3],
-            "manufacturer": row[4], "batch_number": row[5], "price": row[6],
-            "quantity": row[7], "reorder_level": row[8], "expiry_date": row[9],
-        }
+        if hasattr(row, "keys"):
+            medicine = dict(row)
+        else:
+            medicine = dict(zip(selected_columns, row))
         medicines.append(medicine)
         if medicine["quantity"] <= medicine["reorder_level"]:
             low_stock.append(medicine)
@@ -34,8 +50,16 @@ def get_inventory_status(connection, as_of=None, near_expiry_days=30):
             expired.append(medicine)
         elif today <= expiry <= expiry_limit:
             expiring_soon.append(medicine)
-    return {"medicines": medicines, "low_stock": low_stock, "expired": expired,
-            "expiring_soon": expiring_soon, "near_expiry_days": near_expiry_days, "as_of": today, "expiry_limit": expiry_limit}
+
+    return {
+        "medicines": medicines,
+        "low_stock": low_stock,
+        "expired": expired,
+        "expiring_soon": expiring_soon,
+        "near_expiry_days": near_expiry_days,
+        "as_of": today,
+        "expiry_limit": expiry_limit,
+    }
 
 
 def create_inventory_blueprint(get_db):
