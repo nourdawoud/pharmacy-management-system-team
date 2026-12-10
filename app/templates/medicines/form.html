@@ -2,13 +2,13 @@
 {% block title %}{{ "Add medicine" if mode == "create" else "Edit " ~ medicine.name }}{% endblock %}
 {% block head %}
 <style>
-  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
           padding: 1.5rem; max-width: 46rem; }
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.25rem; }
   .field.wide { grid-column: 1 / -1; }
   label { display: block; font-weight: 600; margin-bottom: .25rem; }
   input, textarea { width: 100%; padding: .5rem .7rem; font: inherit; color: var(--ink);
-        background: var(--page); border: 1px solid var(--line); border-radius: 6px; }
+        background: var(--page); border: 1px solid var(--line); border-radius: 12px; }
   textarea { min-height: 5.5rem; resize: vertical; }
   input[aria-invalid=true], textarea[aria-invalid=true] { border-color: var(--danger); }
   .hint { color: var(--muted); font-size: .88rem; margin: .25rem 0 0; }
