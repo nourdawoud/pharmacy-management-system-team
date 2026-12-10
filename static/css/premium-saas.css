@@ -209,3 +209,6 @@ body{background:#f7f6fb!important}
 @media(max-width:1200px){.pos-layout{grid-template-columns:minmax(0,1.2fr) minmax(300px,.9fr)}.pos-products{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:991.98px){.workspace-page{margin-left:0;max-width:100%;padding:0 20px 24px}.inventory-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.pos-layout{grid-template-columns:1fr}.pos-products{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){.workspace-page{padding:0 14px 20px}.inventory-summary{gap:8px}.inventory-stat{padding:12px}.inventory-stat strong{font-size:19px}.pos-products{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px;gap:8px}.pos-cart{position:static}}
+
+/* Keep all dashboard metric accents within the single purple brand palette. */
+.metric-icon.rose,.metric-icon.red,.metric-icon.amber,.metric-icon.green{background:#f0ebfc;color:#7356be}
