@@ -16,8 +16,9 @@ def get_inventory_status(connection, as_of=None, near_expiry_days=30):
     medicines, low_stock, expired, expiring_soon = [], [], [], []
     for row in rows:
         medicine = dict(row) if hasattr(row, "keys") else {
-            "id": row[0], "name": row[1], "quantity": row[2],
-            "reorder_level": row[3], "expiry_date": row[4],
+            "id": row[0], "name": row[1], "generic_name": row[2], "category": row[3],
+            "manufacturer": row[4], "batch_number": row[5], "price": row[6],
+            "quantity": row[7], "reorder_level": row[8], "expiry_date": row[9],
         }
         medicines.append(medicine)
         if medicine["quantity"] <= medicine["reorder_level"]:
