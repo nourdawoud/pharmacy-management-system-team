@@ -10,7 +10,7 @@ def get_inventory_status(connection, as_of=None, near_expiry_days=30):
     today = as_of or date.today()
     expiry_limit = today + timedelta(days=near_expiry_days)
     rows = connection.execute(
-        """SELECT id, name, quantity, reorder_level, expiry_date
+        """SELECT id, name, generic_name, category, manufacturer, batch_number, price, quantity, reorder_level, expiry_date
            FROM medicines WHERE is_active = 1 ORDER BY name COLLATE NOCASE"""
     ).fetchall()
     medicines, low_stock, expired, expiring_soon = [], [], [], []
