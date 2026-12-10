@@ -14,7 +14,7 @@ def sales_page():
     conn = get_connection()
     try:
         medicines = conn.execute(
-            "SELECT id, name, price, quantity FROM medicines WHERE is_active = 1 ORDER BY name COLLATE NOCASE"
+            "SELECT id, name, generic_name, category, price, quantity FROM medicines WHERE is_active = 1 ORDER BY name COLLATE NOCASE"
         ).fetchall()
         sales = conn.execute("SELECT id, sale_date, total FROM sales ORDER BY id DESC LIMIT 50").fetchall()
     finally:
