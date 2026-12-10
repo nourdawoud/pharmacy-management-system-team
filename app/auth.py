@@ -94,8 +94,10 @@ def logout():
 @auth_bp.route("/")
 @login_required
 def dashboard():
-    today_str = date.today().isoformat()
-    soon_str = (date.today() + timedelta(days=30)).isoformat()
+    today = date.today()
+    today_str = today.isoformat()
+    soon_str = (today + timedelta(days=30)).isoformat()
+    week_start = today - timedelta(days=6)
 
     conn = get_connection()
     try:
@@ -105,24 +107,55 @@ def dashboard():
 
         sales_row = conn.execute(
             """SELECT COUNT(*) AS sale_count, COALESCE(SUM(total), 0) AS total_revenue
-               FROM sales
-               WHERE date(sale_date) = ?""",
+               FROM sales WHERE date(sale_date) = ?""",
             (today_str,),
         ).fetchone()
         has_sales_today = sales_row["sale_count"] > 0
         daily_sales = sales_row["total_revenue"]
 
+        weekly_rows = conn.execute(
+            """SELECT date(sale_date) AS sale_day, COALESCE(SUM(total), 0) AS revenue,
+                      COUNT(*) AS sale_count
+               FROM sales
+               WHERE date(sale_date) BETWEEN ? AND ?
+               GROUP BY date(sale_date)""",
+            (week_start.isoformat(), today_str),
+        ).fetchall()
+        weekly_lookup = {row["sale_day"]: row for row in weekly_rows}
+        weekly_sales = []
+        for offset in range(7):
+            day = week_start + timedelta(days=offset)
+            row = weekly_lookup.get(day.isoformat())
+            weekly_sales.append({
+                "label": day.strftime("%a"),
+                "date": day.isoformat(),
+                "revenue": float(row["revenue"]) if row else 0.0,
+                "sale_count": int(row["sale_count"]) if row else 0,
+            })
+        max_weekly_sales = max((day["revenue"] for day in weekly_sales), default=0)
+
+        top_medicines = conn.execute(
+            """SELECT m.name, SUM(si.quantity) AS units_sold
+               FROM sale_items si
+               JOIN medicines m ON m.id = si.medicine_id
+               JOIN sales s ON s.id = si.sale_id
+               WHERE date(s.sale_date) BETWEEN ? AND ?
+               GROUP BY m.id, m.name
+               ORDER BY units_sold DESC, m.name ASC
+               LIMIT 5""",
+            (week_start.isoformat(), today_str),
+        ).fetchall()
+
         low_stock_items = conn.execute(
             """SELECT id, name, category, quantity, reorder_level, expiry_date
                FROM medicines
                WHERE is_active = 1 AND quantity <= reorder_level
-               ORDER BY quantity ASC"""
+               ORDER BY quantity ASC LIMIT 8"""
         ).fetchall()
 
         expired_count = conn.execute(
             """SELECT COUNT(*) FROM medicines
-               WHERE is_active = 1 AND expiry_date IS NOT NULL
-               AND expiry_date < ?""",
+               WHERE is_active = 1 AND expiry_date IS NOT NULL AND expiry_date < ?""",
             (today_str,),
         ).fetchone()[0]
 
@@ -132,6 +165,11 @@ def dashboard():
                AND expiry_date >= ? AND expiry_date <= ?""",
             (today_str, soon_str),
         ).fetchone()[0]
+
+        recent_sales = conn.execute(
+            """SELECT id, sale_date, total FROM sales
+               ORDER BY datetime(sale_date) DESC, id DESC LIMIT 5"""
+        ).fetchall()
     finally:
         conn.close()
 
@@ -142,6 +180,10 @@ def dashboard():
         total_medicines=total_medicines,
         has_sales_today=has_sales_today,
         daily_sales=daily_sales,
+        weekly_sales=weekly_sales,
+        max_weekly_sales=max_weekly_sales,
+        top_medicines=top_medicines,
+        recent_sales=recent_sales,
         low_stock_items=low_stock_items,
         expiring_count=expiring_count,
         expired_count=expired_count,
