@@ -32,8 +32,8 @@
   <section class="metric-grid">
     <article class="metric-card"><div class="metric-top"><span class="metric-icon purple">▤</span><span class="metric-caption">CATALOG</span></div><div class="metric-value">{{ total_medicines }}</div><div class="metric-label">Active medicines</div><div class="metric-foot">Available in your catalog</div></article>
     <article class="metric-card"><div class="metric-top"><span class="metric-icon rose">!</span><span class="metric-caption">ATTENTION</span></div><div class="metric-value">{{ low_stock_items|length }}</div><div class="metric-label">Low-stock medicines</div><div class="metric-foot">Items at or below reorder level</div></article>
-    <article class="metric-card expiry-metric"><div class="metric-top"><span class="metric-icon amber">◷</span><span class="metric-caption">EXPIRY WATCH</span></div><h6 class="metric-label expiry-label">Expiring Soon</h6><h2 class="metric-value expiry-value">{{ expiring_count }}</h2><div class="metric-foot">Review upcoming expirations</div></article>
     <article class="metric-card expiry-metric"><div class="metric-top"><span class="metric-icon red">⌁</span><span class="metric-caption">EXPIRED</span></div><h6 class="metric-label expiry-label">Expired Medicines</h6><h2 class="metric-value expiry-value">{{ expired_count }}</h2><div class="metric-foot">Remove from active stock</div></article>
+    <article class="metric-card expiry-metric"><div class="metric-top"><span class="metric-icon amber">◷</span><span class="metric-caption">EXPIRY WATCH</span></div><h6 class="metric-label expiry-label">Expiring Soon</h6><h2 class="metric-value expiry-value">{{ expiring_count }}</h2><div class="metric-foot">Review upcoming expirations</div></article>
   </section>
 
   <section class="dashboard-grid">
