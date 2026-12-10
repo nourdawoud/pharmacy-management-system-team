@@ -13,8 +13,15 @@ from inventory import create_inventory_blueprint
 
 
 def create_app(test_config=None):
-    template_dir = Path(__file__).resolve().parent.parent / "templates"
-    app = Flask(__name__, template_folder=str(template_dir))
+    project_root = Path(__file__).resolve().parent.parent
+    template_dir = project_root / "templates"
+    static_dir = project_root / "static"
+    app = Flask(
+        __name__,
+        template_folder=str(template_dir),
+        static_folder=str(static_dir),
+        static_url_path="/static",
+    )
     app.config.from_mapping(SECRET_KEY=os.environ.get("SECRET_KEY"))
     if test_config:
         app.config.update(test_config)
