@@ -10,3 +10,27 @@ h1,h2,h3,h4,h5,h6{color:var(--ink);letter-spacing:-.035em;font-weight:720}h1{fon
 .badge{border-radius:999px;padding:6px 10px;font-weight:650}.alert{border:0;border-radius:12px}.navbar-toggler{border-color:#ffffff55}
 @media(max-width:767px){.navbar .navbar-nav{padding-top:10px}.navbar .nav-link{display:inline-block}.container.py-4,main.container{padding-top:22px!important}h1{font-size:25px}.card-body{padding:16px}}
 @media print{body{background:#fff!important}.navbar,.no-print,button,a.btn{display:none!important}.card{box-shadow:none!important;border:0!important}.container,main{max-width:100%!important;padding:0!important}}
+
+/* Persistent desktop sidebar navigation */
+@media(min-width:992px){
+ .navbar{position:fixed;inset:0 auto 0 0;width:250px;height:100vh;padding:24px 16px;z-index:1030;align-items:flex-start}
+ .navbar>.container-fluid{height:100%;display:flex;flex-direction:column;align-items:stretch;padding:0}
+ .navbar-brand{margin:0 8px 34px;font-size:1.2rem}
+ .navbar .navbar-collapse{display:flex!important;flex-direction:column;align-items:stretch;flex:1}
+ .navbar .navbar-nav{display:flex;flex-direction:column;width:100%;gap:7px}
+ .navbar .nav-link{padding:12px 14px!important}
+ .navbar .navbar-collapse>form{margin-top:auto;padding:16px 8px 4px}
+ main.container,.container.py-4{margin-left:250px;max-width:calc(100% - 250px);padding-left:34px!important;padding-right:34px!important}
+ .topbar{position:fixed;inset:0 auto 0 0;width:250px;height:100vh;z-index:1030}
+ .topbar .wrap{height:100%;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:26px 16px}
+ .topbar .brand{margin:0 8px 30px}
+ .topbar nav{display:flex;flex-direction:column;gap:7px}
+ .topbar nav a{padding:12px 14px}
+ .topbar form{margin:auto 8px 4px!important}
+ main.wrap{margin-left:250px;max-width:calc(100% - 250px);padding:34px!important}
+}
+@media(max-width:991.98px){
+ .navbar{position:relative}
+ .navbar .navbar-nav{flex-direction:row;flex-wrap:wrap}
+ .topbar .wrap{height:auto}
+}
