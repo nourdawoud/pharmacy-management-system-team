@@ -5,14 +5,14 @@
   .toolbar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-bottom: 1rem; }
   .toolbar form { display: flex; gap: .5rem; flex: 1 1 22rem; }
   .toolbar input[type=search] { flex: 1; min-width: 0; padding: .5rem .75rem; font: inherit;
-        border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+        border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); }
   .tabs { display: flex; gap: .25rem; }
-  .tabs a { padding: .4rem .8rem; border-radius: 6px; text-decoration: none; color: var(--muted); }
-  .tabs a[aria-current=page] { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+  .tabs a { padding: .45rem .9rem; border-radius: 999px; text-decoration: none; color: var(--muted); }
+  .tabs a[aria-current=page] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
   .table-scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line);
-                  border-radius: 8px; }
+                  border-radius: 18px; box-shadow: 0 5px 24px #32265a08; }
   table { border-collapse: collapse; width: 100%; min-width: 760px; }
-  th, td { padding: .65rem .85rem; text-align: left; border-bottom: 1px solid var(--line);
+  th, td { padding: .85rem 1rem; text-align: left; border-bottom: 1px solid var(--line);
            vertical-align: baseline; }
   th { font-weight: 600; color: var(--muted); font-size: .9rem; white-space: nowrap; }
   tbody tr:last-child td { border-bottom: 0; }
