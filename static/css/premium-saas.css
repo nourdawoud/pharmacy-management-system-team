@@ -145,3 +145,67 @@ body{background:#f7f6fb!important}
 .expiry-metric .expiry-value{order:1;margin:0}
 .expiry-metric .expiry-label{order:2;margin:5px 0 0}
 .expiry-metric .metric-foot{order:3}
+
+
+/* Phase 3 — unified enterprise workspace */
+:root{--purple:#6845c7;--purple-deep:#281d50;--purple-mid:#39276c;--lavender:#f2effa;--line:#e9e5f3;--canvas:#f7f6fb}
+.workspace-page{margin-left:250px;max-width:calc(100% - 250px);padding:0 34px 30px;min-height:100vh}
+.workspace-page .app-topbar{margin-bottom:24px}
+.workspace-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 16px}
+.workspace-search{position:relative;flex:1 1 260px}
+.workspace-search input{width:100%;height:42px;padding:0 14px 0 38px;border:1px solid #e6e1ef;border-radius:11px;background:#fff;color:var(--ink)}
+.workspace-search:before{content:"⌕";position:absolute;left:14px;top:7px;color:#9188a5;font-size:20px}
+.workspace-select{height:42px;border:1px solid #e6e1ef;border-radius:11px;background:#fff;color:#514866;padding:0 34px 0 12px;font-size:12px}
+.workspace-action{height:42px}
+.inventory-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:18px}
+.inventory-stat{display:flex;align-items:center;gap:12px;padding:15px 17px;background:#fff;border:1px solid var(--line);border-radius:14px}
+.inventory-stat-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#f0ebfc;color:#7354c3;font-size:18px}
+.inventory-stat strong{display:block;font-size:22px;line-height:1.1;color:#30264d}
+.inventory-stat span:last-child{font-size:11px;color:#918aa2}
+.inventory-table-wrap{background:#fff;border:1px solid var(--line);border-radius:15px;overflow:hidden;box-shadow:0 4px 16px #2e205006}
+.inventory-table{min-width:850px;margin:0}
+.inventory-table thead th{background:#fbfaff;padding:14px 15px}
+.inventory-table td{padding:12px 15px;font-size:12px}
+.medicine-cell{display:flex;align-items:center;gap:11px;min-width:190px}
+.medicine-thumb{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border:1px solid #e8e2f2;border-radius:12px;background:linear-gradient(145deg,#f5f1fc,#e9e1f8);color:#7355bd;font-size:20px}
+.medicine-cell strong{display:block;color:#403653;font-size:12px}
+.medicine-cell small{display:block;color:#a09aae;font-size:10px;margin-top:2px}
+.stock-number{font-weight:750;color:#403653}
+.inventory-table .status-pill{font-size:10px}
+.pos-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(330px,.85fr);gap:16px;align-items:start}
+.pos-catalog,.pos-cart{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 4px 16px #2e205006;overflow:hidden}
+.pos-catalog-head{padding:17px 18px;border-bottom:1px solid #f0edf5}
+.pos-catalog-head h2,.pos-cart-head h2{font-size:14px;margin:0;color:#30264d}
+.pos-catalog-head p,.pos-cart-head p{font-size:11px;color:#9992a8;margin:4px 0 0}
+.pos-products{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:15px}
+.pos-product{border:1px solid #ebe6f3;border-radius:13px;padding:12px;background:#fff;min-width:0;transition:.18s}
+.pos-product:hover{border-color:#b9a9e5;box-shadow:0 7px 18px #6845c710;transform:translateY(-1px)}
+.pos-product .medicine-thumb{width:100%;height:82px;margin-bottom:10px;font-size:30px;border-radius:10px}
+.pos-product h3{font-size:12px;line-height:1.35;margin:0 0 4px;color:#3c3154;min-height:32px}
+.pos-product small{display:block;color:#a09aae;font-size:10px;min-height:15px}
+.pos-product-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:10px}
+.pos-product-price{font-size:12px;font-weight:800;color:#39276c}
+.pos-product-stock{font-size:9px;color:#918aa2}
+.pos-add{width:100%;margin-top:10px;padding:7px 9px;border:1px solid #e2daf3;border-radius:9px;background:#f7f4fc;color:#6748b5;font-size:11px;font-weight:750}
+.pos-add:hover{background:#6845c7;color:white}
+.pos-add:disabled{opacity:.45;cursor:not-allowed}
+.pos-cart-head{padding:17px 18px;border-bottom:1px solid #f0edf5;display:flex;justify-content:space-between;align-items:center}
+.pos-cart-body{padding:14px 16px;min-height:180px}
+.cart-empty{display:grid;place-items:center;text-align:center;min-height:150px;color:#a09aae;font-size:11px}
+.cart-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:12px 0;border-bottom:1px solid #f1eef6}
+.cart-line-name{font-size:11px;font-weight:750;color:#463b5c}
+.cart-line-price{font-size:10px;color:#9a93a9;margin-top:3px}
+.cart-controls{display:flex;align-items:center;gap:8px}
+.qty-btn{width:25px;height:25px;border:1px solid #e6e0ef;border-radius:7px;background:#fff;color:#6145a5;font-weight:800}
+.cart-qty{min-width:15px;text-align:center;font-size:11px;font-weight:750}
+.cart-remove{border:0;background:transparent;color:#b9afc5;font-size:17px}
+.pos-cart-total{background:#faf9fd;border-top:1px solid #eeeaf5;padding:15px 17px}
+.pos-total-row{display:flex;justify-content:space-between;gap:10px;margin-bottom:8px;font-size:11px;color:#817991}
+.pos-total-row strong{color:#382d50;font-size:13px}
+.pos-total-row.grand{border-top:1px dashed #ded7eb;padding-top:12px;margin-top:10px;font-size:12px;color:#4a3a70;font-weight:750}
+.pos-total-row.grand strong{font-size:20px;color:#6845c7}
+.pos-checkout{width:100%;margin-top:10px}
+.recent-sales-panel{margin-top:16px}
+@media(max-width:1200px){.pos-layout{grid-template-columns:minmax(0,1.2fr) minmax(300px,.9fr)}.pos-products{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:991.98px){.workspace-page{margin-left:0;max-width:100%;padding:0 20px 24px}.inventory-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.pos-layout{grid-template-columns:1fr}.pos-products{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.workspace-page{padding:0 14px 20px}.inventory-summary{gap:8px}.inventory-stat{padding:12px}.inventory-stat strong{font-size:19px}.pos-products{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px;gap:8px}.pos-cart{position:static}}
