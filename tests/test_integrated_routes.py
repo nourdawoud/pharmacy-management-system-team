@@ -62,3 +62,5 @@ class IntegratedRoutesTests(DatabaseTestCase):
         procurement_html = self.client.get("/suppliers").get_data(as_text=True)
         self.assertIn('name="csrf_token"', procurement_html)
         self.assertIn('action="/suppliers/add"', procurement_html)
+
+# CI verification trigger for the integrated UI route and context changes.
