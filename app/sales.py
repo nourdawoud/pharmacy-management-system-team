@@ -61,7 +61,7 @@ def create_sale(items, user_id=None, customer_name="", customer_phone="",
         lines = []
         for medicine_id, quantity in sorted(merged.items()):
             row = conn.execute(
-                "SELECT price FROM medicines WHERE id = ? AND is_active = 1",
+                "SELECT price, expiry_date FROM medicines WHERE id = ? AND is_active = 1",
                 (medicine_id,),
             ).fetchone()
             if row is None:
