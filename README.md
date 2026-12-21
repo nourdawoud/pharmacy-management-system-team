@@ -63,5 +63,7 @@ python -m pytest -q
 The tests use temporary databases. Do not delete `pharmacy.db` to run tests.
 
 ## Contributors
-- **Nada Elzorkany — Authentication & Dashboard 
--  **Shrouk Fareg  — Supplier  & Purchases
+
+- **Nour Dawoud (`nourdawoud`)** — Sales & Billing
+- **Nada Elzorkany** — Authentication & Dashboard
+- **Shrouk Fareg** — Supplier & Purchase Management
