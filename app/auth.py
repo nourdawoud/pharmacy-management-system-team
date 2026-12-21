@@ -203,8 +203,14 @@ def dashboard():
         ).fetchall()
         weekly = {}
         for row in weekly_rows:
-            timestamp = datetime.strptime(row["sale_date"], "%Y-%m-%d %H:%M:%S")
-            local_day = timestamp.replace(tzinfo=timezone.utc).astimezone(PHARMACY_TIMEZONE).date().isoformat()
+            raw_timestamp = row["sale_date"]
+            if len(raw_timestamp) == 10:
+                # Legacy/test rows may contain a date-only value; treat it as
+                # an already-local calendar date rather than a UTC timestamp.
+                local_day = date.fromisoformat(raw_timestamp).isoformat()
+            else:
+                timestamp = datetime.strptime(raw_timestamp, "%Y-%m-%d %H:%M:%S")
+                local_day = timestamp.replace(tzinfo=timezone.utc).astimezone(PHARMACY_TIMEZONE).date().isoformat()
             weekly[local_day] = weekly.get(local_day, 0.0) + float(row["total"])
         sales_trend = [
             {"label": (week_start + timedelta(days=i)).strftime("%a"),
