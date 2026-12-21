@@ -167,6 +167,11 @@ def dashboard():
              "total": r["total"], "status": "Completed", "date": r["sale_date"]}
             for r in recent_rows
         ]
+        expired_count = conn.execute(
+            """SELECT COUNT(*) FROM medicines WHERE is_active = 1
+               AND expiry_date IS NOT NULL AND expiry_date < ?""",
+            (today_str,),
+        ).fetchone()[0]
         expiring_count = conn.execute(
             """SELECT COUNT(*) FROM medicines WHERE is_active = 1
                AND expiry_date IS NOT NULL AND expiry_date >= ? AND expiry_date <= ?""",
@@ -196,5 +201,7 @@ def dashboard():
         top_categories=[dict(r) for r in top_categories],
         low_stock_items=low_stock_items,
         expiring_items=expiring_items,
+        expired_count=int(expired_count),
+        expiring_count=int(expiring_count),
         recent_sales=recent_sales,
     )

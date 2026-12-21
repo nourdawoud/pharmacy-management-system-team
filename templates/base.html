@@ -55,10 +55,10 @@
     </a>
     <nav class="nav" id="main-nav" data-testid="main-nav" aria-label="Main">
       {% for key, label, href, icon, short in NAV %}
-      <a class="nav__link" id="nav-{{ key }}" data-testid="nav-{{ key }}" data-tip="{{ label }}"
+      <a class="nav__link" id="nav-{{ key }}" data-testid="nav-{{ key }}" data-tip="{{ label|safe }}"
          href="{{ urls.get(key, href) }}"{% if active == key %} aria-current="page"{% endif %}>
         <svg class="i" aria-hidden="true"><use href="#i-{{ icon }}"/></svg>
-        <span class="nav__text">{{ label }}</span>
+        <span class="nav__text">{{ label|safe }}</span>
       </a>
       {% endfor %}
     </nav>
@@ -111,7 +111,7 @@
   <nav class="tabbar" id="mobile-nav" data-testid="mobile-nav" aria-label="Primary">
     {% set sales_href = urls.get('sales', '/sales') %}
     {% for key, label, href, icon, short in NAV if key in ('dashboard','inventory') %}
-    <a class="tab" data-testid="mnav-{{ key }}" aria-label="{{ label }}" href="{{ urls.get(key, href) }}"{% if active == key %} aria-current="page"{% endif %}>
+    <a class="tab" data-testid="mnav-{{ key }}" aria-label="{{ label|safe }}" href="{{ urls.get(key, href) }}"{% if active == key %} aria-current="page"{% endif %}>
       <svg class="i" aria-hidden="true"><use href="#i-{{ icon }}"/></svg><span>{{ short }}</span>
     </a>
     {% endfor %}
@@ -136,7 +136,7 @@
     <div class="drawer__grid">
       {% for key, label, href, icon, short in NAV %}
       <a class="tile" data-testid="drawer-nav-{{ key }}" href="{{ urls.get(key, href) }}"{% if active == key %} aria-current="page"{% endif %}>
-        <svg class="i" aria-hidden="true"><use href="#i-{{ icon }}"/></svg><span>{{ label }}</span>
+        <svg class="i" aria-hidden="true"><use href="#i-{{ icon }}"/></svg><span>{{ label|safe }}</span>
       </a>
       {% endfor %}
     </div>

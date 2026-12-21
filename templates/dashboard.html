@@ -38,7 +38,7 @@
       {% endif %}
     </div>
     <div><p class="kpi__label">Today’s sales</p>
-    <p class="kpi__value"><span class="kpi__cur">{{ cur }}</span>{{ '{:,.2f}'.format(k.sales_today|default(0)|float) }}</p></div>
+    <p class="kpi__value">{{ '{:,.2f}'.format(k.sales_today|default(0)|float) }} {{ cur }}</p></div>
     <p class="kpi__foot">Compared with yesterday</p>
   </article>
 
@@ -61,6 +61,17 @@
     <div><p class="kpi__label">Expiring in 30 days</p>
     <p class="kpi__value">{{ '{:,}'.format(k.expiring|default(exp|length)|int) }}</p></div>
     <p class="kpi__foot">Batches to sell or return</p>
+  </article>
+</section>
+
+<section class="grid-kpi" aria-label="Expiry counts" data-testid="expiry-counts">
+  <article class="card kpi" data-testid="kpi-expired-medicines">
+    <div><h6>Expired Medicines</h6><h2>{{ expired_count|default(0) }}</h2></div>
+    <p class="kpi__foot">Past their expiry date</p>
+  </article>
+  <article class="card kpi" data-testid="kpi-expiring-soon">
+    <div><h6>Expiring Soon</h6><h2>{{ expiring_count|default(0) }}</h2></div>
+    <p class="kpi__foot">Today through the next 30 days</p>
   </article>
 </section>
 

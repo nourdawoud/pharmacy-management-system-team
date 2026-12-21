@@ -10,7 +10,7 @@
 <div class="no-print"><button class="btn btn--primary" type="button" onclick="window.print()">Print receipt</button><a class="btn btn--ghost" href="{{ url_for('sales.sales_page') }}">Back to sales</a></div></div>
 <div class="receipt-meta"><div><small>Customer</small><strong>{{ receipt.customer_name or 'Walk-in' }}</strong>{% if receipt.customer_phone %}<div>{{ receipt.customer_phone }}</div>{% endif %}</div><div><small>Payment method</small><strong>{{ (receipt.payment_method or 'cash')|title }}</strong></div></div>
 <table><thead><tr><th>Medicine</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Line total</th></tr></thead><tbody>
-{% for item in receipt.items %}<tr><td>{{ item.name }}</td><td class="num">{{ item.quantity }}</td><td class="num">{{ '%.2f'|format(item.unit_price) }} EGP</td><td class="num">{{ '%.2f'|format(item.line_total) }} EGP</td></tr>{% endfor %}
+{% for item in receipt["items"] %}<tr><td>{{ item.name }}</td><td class="num">{{ item.quantity }}</td><td class="num">{{ '%.2f'|format(item.unit_price) }} EGP</td><td class="num">{{ '%.2f'|format(item.line_total) }} EGP</td></tr>{% endfor %}
 </tbody></table>
 <div class="receipt-total"><div><span>Subtotal</span><strong>{{ '%.2f'|format(receipt.subtotal|float) }} EGP</strong></div>
 <div><span>Discount</span><strong>{{ '%.2f'|format(receipt.discount_amount|float) }} EGP</strong></div>
