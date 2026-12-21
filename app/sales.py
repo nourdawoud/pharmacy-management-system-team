@@ -1,5 +1,6 @@
 """Sales and billing with atomic stock deduction and server-side totals."""
 import math
+from datetime import date
 from app.db import get_connection
 from app.medicines import InsufficientStockError, MedicineNotFoundError, adjust_quantity
 
@@ -65,6 +66,11 @@ def create_sale(items, user_id=None, customer_name="", customer_phone="",
             ).fetchone()
             if row is None:
                 raise MedicineNotFoundError(f"Medicine {medicine_id} not found")
+            expiry_date = row["expiry_date"]
+            if expiry_date and expiry_date < date.today().isoformat():
+                raise InvalidSaleError(
+                    f"Cannot sell expired medicine (ID {medicine_id})."
+                )
             price = float(row["price"])
             lines.append((medicine_id, quantity, price, round(price * quantity, 2)))
         subtotal = round(sum(line[3] for line in lines), 2)
