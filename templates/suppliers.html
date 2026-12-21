@@ -1,10 +1,75 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Suppliers · PharmaFlow</title><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"><style>
-:root{--bg:#f7f6fb;--ink:#25213b;--muted:#89849e;--line:#ece9f4;--purple:#7858d8;--soft:#f1edff;--nav:#211b3b}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px 'DM Sans',system-ui,sans-serif}.layout{display:flex;min-height:100vh}.side{width:248px;background:var(--nav);padding:27px 17px;color:white;flex-shrink:0}.brand{display:block;color:#fff;text-decoration:none;font-size:18px;font-weight:800;padding:4px 10px 36px}.brand b{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:12px;background:linear-gradient(145deg,#aa91ff,#7754db);margin-right:10px}.label{font-size:10px;letter-spacing:1.6px;color:#8c84a9;padding:0 12px;margin:17px 0 9px;text-transform:uppercase}.nav a{display:flex;gap:12px;color:#bcb5d4;text-decoration:none;padding:11px 13px;border-radius:12px;font-weight:600;margin:3px 0}.nav a.active,.nav a:hover{background:#ffffff17;color:#fff}.main{flex:1;min-width:0}.top{height:76px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 38px}.logout{border:0;border-radius:999px;padding:9px 15px;background:var(--soft);color:var(--purple);font-weight:700;cursor:pointer}.content{max-width:1450px;padding:34px 38px 50px;margin:auto}h1{font-size:29px;letter-spacing:-1px;margin:5px 0}.eyebrow{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--purple);font-weight:800}.sub{color:var(--muted);margin:0 0 23px}.grid{display:grid;grid-template-columns:1fr 1.25fr;gap:17px}.card{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 5px 25px #30205d08;margin-bottom:18px}.head{padding:19px 21px;border-bottom:1px solid var(--line);font-weight:800}.body{padding:20px}.field{margin-bottom:12px}.field label{display:block;font-size:12px;font-weight:700;margin-bottom:6px}.field input,.field select,.field textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:#fff;font:inherit;color:var(--ink)}.field textarea{resize:vertical}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.btn{display:inline-flex;border:1px solid var(--line);background:#fff;color:var(--ink);padding:10px 15px;border-radius:999px;font:700 13px 'DM Sans';cursor:pointer;text-decoration:none}.primary{background:linear-gradient(135deg,#8c70ec,#6d4bd1);border-color:transparent;color:#fff;box-shadow:0 5px 14px #7656d633}.alert{padding:11px 14px;border-radius:12px;background:#f1edff;color:#5c43a3;margin-bottom:12px}.danger{background:#fff0f3;color:#af2d4a}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;min-width:600px}th,td{padding:13px 18px;text-align:left;border-bottom:1px solid #f1eff6;font-size:13px}th{background:#fcfbfe;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:1px}td:first-child{font-weight:700}tbody tr:last-child td{border:0}.pill{display:inline-flex;padding:5px 10px;border-radius:999px;font-size:11px;font-weight:800;background:var(--soft);color:var(--purple)}.pill.green{background:#eaf8f1;color:#25845f}.pill.amber{background:#fff7e8;color:#ad731c}.empty{text-align:center;color:var(--muted);padding:25px}.check{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;margin:8px 0 17px}
-@media(max-width:1050px){.side{width:205px}.content{padding:28px 22px}.grid{grid-template-columns:1fr}}@media(max-width:650px){.side{width:66px;padding:20px 8px}.brand{font-size:0;padding:0 8px 25px}.brand b{margin:0}.label,.nav a span{display:none}.nav a{justify-content:center;padding:13px 4px}.top{height:65px;padding:0 14px}.content{padding:24px 13px}.row{grid-template-columns:1fr 1fr}}
-</style></head><body><div class="layout"><aside class="side"><a class="brand" href="{{ url_for('auth.dashboard') }}"><b>✣</b>PharmaFlow</a><div class="label">Workspace</div><nav class="nav"><a href="{{ url_for('auth.dashboard') }}"><span>⌂　Dashboard</span></a><a href="{{ url_for('medicines.list_page') }}"><span>▦　Medicines</span></a><a href="{{ url_for('inventory.inventory_page') }}"><span>▤　Inventory & Alerts</span></a><a href="{{ url_for('sales.sales_page') }}"><span>▧　Sales & Billing</span></a><a class="active" href="{{ url_for('suppliers.index') }}"><span>♧　Suppliers & Purchases</span></a></nav></aside><div class="main"><header class="top"><span>Workspace / <b>Suppliers & Purchases</b></span><form method="post" action="{{ url_for('auth.logout') }}"><button class="logout">Sign out</button></form></header><main class="content"><div class="eyebrow">Procurement</div><h1>Suppliers & Purchases</h1><p class="sub">Manage supplier relationships, incoming stock and purchase history.</p>
-{% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="alert {% if category=='danger' or category=='error' %}danger{% endif %}">{{ message }}</div>{% endfor %}{% endwith %}
-<div class="grid"><section class="card"><div class="head">＋ Add supplier</div><div class="body"><form method="post" action="{{ url_for('suppliers.add') }}"><div class="field"><label>Supplier name *</label><input name="name" placeholder="Company or contact name" required></div><div class="field"><label>Phone</label><input name="phone" placeholder="+20 ..."></div><div class="field"><label>Email</label><input type="email" name="email" placeholder="supplier@example.com"></div><div class="field"><label>Address</label><textarea name="address" rows="2" placeholder="Supplier address"></textarea></div><button class="btn primary">Save supplier</button></form></div></section>
-<section class="card"><div class="head">＋ Record purchase</div><div class="body"><form method="post" action="{{ url_for('suppliers.purchase') }}"><div class="field"><label>Supplier *</label><select name="supplier_id" required><option value="">Choose supplier</option>{% for s in suppliers if s.is_active %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></div><div class="field"><label>Medicine *</label><select name="medicine_id" required><option value="">Choose medicine</option>{% for m in medicines %}<option value="{{ m.id }}">{{ m.name }} · stock {{ m.quantity }}</option>{% endfor %}</select></div><div class="row"><div class="field"><label>Quantity</label><input type="number" min="1" name="quantity" required></div><div class="field"><label>Unit price (EGP)</label><input type="number" min="0" step="0.01" name="unit_price" required></div></div><label class="check"><input type="checkbox" name="arrived" value="1" checked> Delivery has arrived (update stock now)</label><button class="btn primary" {% if not suppliers or not medicines %}disabled{% endif %}>Record purchase</button></form></div></section></div>
-<section class="card"><div class="head">Supplier directory <span class="pill" style="float:right">{{ suppliers|length }} suppliers</span></div><div class="scroll"><table><thead><tr><th>Supplier</th><th>Phone</th><th>Email</th><th>Status</th></tr></thead><tbody>{% for s in suppliers %}<tr><td>{{ s.name }}</td><td>{{ s.phone or '—' }}</td><td>{{ s.email or '—' }}</td><td><span class="pill {{ 'green' if s.is_active else 'amber' }}">{{ 'Active' if s.is_active else 'Inactive' }}</span></td></tr>{% else %}<tr><td colspan="4" class="empty">No suppliers added yet.</td></tr>{% endfor %}</tbody></table></div></section>
-<section class="card"><div class="head">Purchase history</div><div class="scroll"><table><thead><tr><th>Purchase</th><th>Supplier</th><th>Medicine</th><th>Qty</th><th>Unit price</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>{% for p in purchases %}<tr><td>#{{ p.id }}</td><td>{{ p.supplier_name }}</td><td>{{ p.medicine_name }}</td><td>{{ p.quantity }}</td><td>{{ "%.2f"|format(p.unit_price) }}</td><td>{{ "%.2f"|format(p.total_cost) }} EGP</td><td><span class="pill {{ 'green' if p.arrived else 'amber' }}">{{ 'Arrived' if p.arrived else 'Pending' }}</span></td><td>{% if not p.stock_updated %}<form method="post" action="{{ url_for('suppliers.mark_arrived', purchase_id=p.id) }}"><button class="btn">Mark arrived</button></form>{% endif %}</td></tr>{% else %}<tr><td colspan="8" class="empty">No purchases recorded yet.</td></tr>{% endfor %}</tbody></table></div></section>
-</main></div></div></body></html>
+{% extends "base.html" %}
+{% set active_nav = 'procurement' %}
+{% block title %}Suppliers & Purchases{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/procurement.css') }}">{% endblock %}
+{% block content %}
+{% set cur = currency|default('EGP') %}
+{% set k = kpis|default({}) %}
+<div class="page-head"><div><h1 id="page-title" data-testid="page-title">Suppliers &amp; Purchases</h1><p>Manage suppliers, record deliveries and keep stock movements traceable.</p></div></div>
+<section class="grid-kpi" aria-label="Procurement summary" data-testid="kpi-grid">
+  <article class="card kpi" data-testid="kpi-active-suppliers"><p class="kpi__label">Active suppliers</p><p class="kpi__value">{{ k.active_suppliers|default(0) }}</p></article>
+  <article class="card kpi" data-testid="kpi-pending-purchases"><p class="kpi__label">Pending deliveries</p><p class="kpi__value">{{ k.pending|default(0) }}</p></article>
+  <article class="card kpi" data-testid="kpi-received-purchases"><p class="kpi__label">Received purchases</p><p class="kpi__value">{{ k.received|default(0) }}</p></article>
+  <article class="card kpi" data-testid="kpi-month-spend"><p class="kpi__label">Spend this month</p><p class="kpi__value">{{ cur }} {{ '{:,.2f}'.format(k.spend_month|default(0)|float) }}</p></article>
+</section>
+<section class="card section-gap" data-testid="supplier-management">
+  <div class="card__head"><div><h2>Suppliers</h2><p>Registered suppliers and contact details</p></div></div>
+  <div class="card__body">
+    <form method="post" action="{{ add_supplier_url }}" class="proc-form" data-testid="add-supplier-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="fld"><span>Supplier name</span><input class="in" name="name" required maxlength="200"></label>
+      <label class="fld"><span>Phone</span><input class="in" name="phone" type="tel"></label>
+      <label class="fld"><span>Email</span><input class="in" name="email" type="email"></label>
+      <label class="fld"><span>Address</span><input class="in" name="address"></label>
+      <button class="btn btn--primary" type="submit">Add supplier</button>
+    </form>
+    {% if suppliers %}
+    <div class="sup-grid" data-testid="suppliers-grid">
+      {% for s in suppliers %}
+      <article class="sup" data-testid="supplier-{{ s.id }}">
+        <div class="sup__top"><span class="sup__av">{{ s.name[:1]|upper }}</span><div><p class="sup__name">{{ s.name }}</p><p class="sup__sub">{{ s.email or 'No email on file' }}</p></div>
+        <span class="badge badge--{{ 'success' if s.is_active else 'neutral' }}">{{ 'Active' if s.is_active else 'Inactive' }}</span></div>
+        <dl class="sup__facts"><div><dt>Phone</dt><dd>{{ s.phone or '—' }}</dd></div><div><dt>Address</dt><dd>{{ s.address or '—' }}</dd></div></dl>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}<div class="empty" data-testid="suppliers-empty"><strong>No suppliers yet</strong><span>Add a supplier above before recording a purchase.</span></div>{% endif %}
+  </div>
+</section>
+<section class="card section-gap" data-testid="record-purchase">
+  <div class="card__head"><div><h2>Record a purchase</h2><p>Each purchase records one medicine line. Stock changes only when marked as arrived.</p></div></div>
+  <div class="card__body">
+    <form method="post" action="{{ purchase_url }}" class="proc-form" data-testid="purchase-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="fld"><span>Supplier</span><select class="in" name="supplier_id" required>{% for s in suppliers if s.is_active %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></label>
+      <label class="fld"><span>Medicine</span><select class="in" name="medicine_id" required>{% for m in medicines %}<option value="{{ m.id }}">{{ m.name }} ({{ m.quantity }} in stock)</option>{% endfor %}</select></label>
+      <label class="fld"><span>Quantity</span><input class="in" name="quantity" type="number" min="1" step="1" required></label>
+      <label class="fld"><span>Unit cost ({{ cur }})</span><input class="in" name="unit_price" type="number" min="0" step="0.01" required></label>
+      <label class="fld"><span>Delivery status</span><select class="in" name="arrived"><option value="0">Pending delivery</option><option value="1">Already arrived</option></select></label>
+      <button class="btn btn--primary" type="submit" {% if not suppliers or not medicines %}disabled{% endif %}>Save purchase</button>
+    </form>
+  </div>
+</section>
+<section class="card section-gap" data-testid="purchase-history">
+  <div class="card__head"><div><h2>Purchase history</h2><p>Actual recorded purchases and stock receipt status</p></div></div>
+  <div class="card__body card__body--flush table-wrap table-wrap--stack">
+    <table class="table table--stack" id="purchase-history-table" data-testid="purchase-history-table">
+      <thead><tr><th>Purchase</th><th>Supplier</th><th>Medicine</th><th>Date</th><th>Quantity</th><th>Unit cost ({{ cur }})</th><th>Total ({{ cur }})</th><th>Status / action</th></tr></thead>
+      <tbody>
+      {% for p in purchases %}
+      <tr data-testid="purchase-row-{{ p.id }}">
+        <td data-label="Purchase">PUR-{{ '%05d'|format(p.id) }}</td><td data-label="Supplier">{{ p.supplier_name }}</td><td data-label="Medicine">{{ p.medicine_name }}</td>
+        <td data-label="Date">{{ p.purchased_at }}</td><td data-label="Quantity">{{ p.quantity }}</td>
+        <td data-label="Unit cost ({{ cur }})">{{ '{:,.2f}'.format(p.unit_price|float) }}</td><td data-label="Total ({{ cur }})">{{ '{:,.2f}'.format(p.total_cost|float) }}</td>
+        <td data-label="Status / action">
+          {% if p.arrived %}<span class="badge badge--success">Received</span>
+          {% else %}<form method="post" action="{{ url_for('suppliers.mark_arrived', purchase_id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn--ghost btn--sm" type="submit">Mark arrived</button></form>{% endif %}
+        </td>
+      </tr>
+      {% else %}<tr class="table__empty"><td colspan="8">No purchases recorded yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/procurement.js') }}" defer></script>{% endblock %}

@@ -37,3 +37,28 @@ class IntegratedRoutesTests(DatabaseTestCase):
             response = self.client.get(path)
             self.assertEqual(response.status_code, 302, path)
             self.assertIn("/login", response.headers["Location"])
+
+    def test_redesigned_pages_render_real_links_and_mobile_navigation(self):
+        self.client.post("/login", data={
+            "username": "admin", "password": "test-password"
+        })
+        for path in ("/", "/inventory", "/sales", "/suppliers"):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200, path)
+            html = response.get_data(as_text=True)
+            self.assertNotIn('href="#"', html, path)
+            self.assertNotIn('action="#"', html, path)
+        dashboard = self.client.get("/").get_data(as_text=True)
+        self.assertIn('id="mobile-nav"', dashboard)
+        self.assertIn('id="more-btn"', dashboard)
+        self.assertIn('id="main-nav"', dashboard)
+
+    def test_login_and_purchase_forms_include_csrf_fields(self):
+        login_html = self.client.get("/login").get_data(as_text=True)
+        self.assertIn('name="csrf_token"', login_html)
+        self.client.post("/login", data={
+            "username": "admin", "password": "test-password"
+        })
+        procurement_html = self.client.get("/suppliers").get_data(as_text=True)
+        self.assertIn('name="csrf_token"', procurement_html)
+        self.assertIn('action="/suppliers/add"', procurement_html)

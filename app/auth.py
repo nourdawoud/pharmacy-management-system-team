@@ -94,55 +94,107 @@ def logout():
 @auth_bp.route("/")
 @login_required
 def dashboard():
-    today_str = date.today().isoformat()
-    soon_str = (date.today() + timedelta(days=30)).isoformat()
+    today = date.today()
+    today_str = today.isoformat()
+    soon_str = (today + timedelta(days=30)).isoformat()
+    week_start = today - timedelta(days=6)
+    month_start = today.replace(day=1).isoformat()
 
     conn = get_connection()
     try:
         total_medicines = conn.execute(
             "SELECT COUNT(*) FROM medicines WHERE is_active = 1"
         ).fetchone()[0]
-
-        sales_row = conn.execute(
-            """SELECT COUNT(*) AS sale_count, COALESCE(SUM(total), 0) AS total_revenue
-               FROM sales
-               WHERE date(sale_date) = ?""",
-            (today_str,),
+        sales_today = conn.execute(
+            "SELECT COUNT(*) AS count, COALESCE(SUM(total), 0) AS revenue "
+            "FROM sales WHERE date(sale_date) = ?", (today_str,)
         ).fetchone()
-        has_sales_today = sales_row["sale_count"] > 0
-        daily_sales = sales_row["total_revenue"]
-
+        yesterday = (today - timedelta(days=1)).isoformat()
+        yesterday_sales = conn.execute(
+            "SELECT COALESCE(SUM(total), 0) FROM sales WHERE date(sale_date) = ?",
+            (yesterday,),
+        ).fetchone()[0]
+        weekly_rows = conn.execute(
+            """SELECT date(sale_date) AS day, COALESCE(SUM(total), 0) AS revenue
+               FROM sales WHERE date(sale_date) BETWEEN ? AND ?
+               GROUP BY date(sale_date)""",
+            (week_start.isoformat(), today_str),
+        ).fetchall()
+        weekly = {r["day"]: float(r["revenue"]) for r in weekly_rows}
+        sales_trend = [
+            {"label": (week_start + timedelta(days=i)).strftime("%a"),
+             "value": weekly.get((week_start + timedelta(days=i)).isoformat(), 0.0)}
+            for i in range(7)
+        ]
         low_stock_items = conn.execute(
             """SELECT id, name, category, quantity, reorder_level, expiry_date
-               FROM medicines
-               WHERE is_active = 1 AND quantity <= reorder_level
-               ORDER BY quantity ASC"""
+               FROM medicines WHERE is_active = 1 AND quantity <= reorder_level
+               ORDER BY quantity ASC LIMIT 8"""
         ).fetchall()
-
-        expired_count = conn.execute(
-            """SELECT COUNT(*) FROM medicines
-               WHERE is_active = 1 AND expiry_date IS NOT NULL
-               AND expiry_date < ?""",
-            (today_str,),
-        ).fetchone()[0]
-
+        expiring_rows = conn.execute(
+            """SELECT name, batch_number AS batch, expiry_date
+               FROM medicines WHERE is_active = 1 AND expiry_date IS NOT NULL
+                 AND expiry_date >= ? AND expiry_date <= ?
+               ORDER BY expiry_date ASC LIMIT 8""",
+            (today_str, soon_str),
+        ).fetchall()
+        expiring_items = []
+        for row in expiring_rows:
+            item = dict(row)
+            item["days_left"] = (date.fromisoformat(str(item["expiry_date"])[:10]) - today).days
+            expiring_items.append(item)
+        top_categories = conn.execute(
+            """SELECT COALESCE(NULLIF(m.category, ''), 'Uncategorised') AS label,
+                      SUM(si.quantity) AS value
+               FROM sale_items si JOIN sales s ON s.id = si.sale_id
+               JOIN medicines m ON m.id = si.medicine_id
+               WHERE date(s.sale_date) >= ?
+               GROUP BY COALESCE(NULLIF(m.category, ''), 'Uncategorised')
+               ORDER BY value DESC LIMIT 5""",
+            (month_start,),
+        ).fetchall()
+        recent_rows = conn.execute(
+            """SELECT s.id, s.sale_date, s.total,
+                      COALESCE(sd.customer_name, 'Walk-in') AS customer,
+                      COUNT(si.id) AS items
+               FROM sales s LEFT JOIN sale_details sd ON sd.sale_id = s.id
+               LEFT JOIN sale_items si ON si.sale_id = s.id
+               GROUP BY s.id ORDER BY datetime(s.sale_date) DESC, s.id DESC LIMIT 8"""
+        ).fetchall()
+        recent_sales = [
+            {"id": r["id"], "invoice": f"INV-{r['id']:05d}",
+             "customer": r["customer"], "items": r["items"],
+             "total": r["total"], "status": "Completed", "date": r["sale_date"]}
+            for r in recent_rows
+        ]
         expiring_count = conn.execute(
-            """SELECT COUNT(*) FROM medicines
-               WHERE is_active = 1 AND expiry_date IS NOT NULL
-               AND expiry_date >= ? AND expiry_date <= ?""",
+            """SELECT COUNT(*) FROM medicines WHERE is_active = 1
+               AND expiry_date IS NOT NULL AND expiry_date >= ? AND expiry_date <= ?""",
             (today_str, soon_str),
         ).fetchone()[0]
     finally:
         conn.close()
 
+    revenue = float(sales_today["revenue"] or 0)
+    yesterday_revenue = float(yesterday_sales or 0)
+    sales_delta = ((revenue - yesterday_revenue) / yesterday_revenue * 100) if yesterday_revenue else None
     return render_template(
         "dashboard.html",
         username=session.get("username"),
         role=session.get("role"),
         total_medicines=total_medicines,
-        has_sales_today=has_sales_today,
-        daily_sales=daily_sales,
+        has_sales_today=sales_today["count"] > 0,
+        daily_sales=revenue,
+        kpis={
+            "sales_today": revenue,
+            "sales_delta": sales_delta,
+            "orders_today": int(sales_today["count"]),
+            "low_stock": len(low_stock_items),
+            "expiring": int(expiring_count),
+        },
+        sales_trend=sales_trend,
+        top_categories=[dict(r) for r in top_categories],
         low_stock_items=low_stock_items,
-        expiring_count=expiring_count,
-        expired_count=expired_count,
+        expiring_items=expiring_items,
+        recent_sales=recent_sales,
     )
