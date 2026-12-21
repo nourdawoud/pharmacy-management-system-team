@@ -1,6 +1,9 @@
 # Pharmacy Management System
 Integrated Flask application for medicine management, inventory alerts, sales & billing, and supplier/purchase management.
 
+## Project status
+See the [Project Dashboard](PROJECT_DASHBOARD.md) for current release status, completed checks, and remaining work.
+
 ## Requirements
 - Python 3.10 or newer
 - pip
