@@ -1,73 +1,198 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dashboard · PharmaSys</title>
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-<link href="{{ url_for('static', filename='css/premium-saas.css') }}" rel="stylesheet">
-</head>
-<body>
-<nav class="navbar navbar-expand-lg navbar-dark app-sidebar">
-  <div class="container-fluid">
-    <a class="navbar-brand" href="{{ url_for('auth.dashboard') }}"><span class="brand-symbol">✚</span> PharmaSys</a>
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-label="Toggle navigation"><span class="navbar-toggler-icon"></span></button>
-    <div class="collapse navbar-collapse" id="mainNav">
-      <div class="sidebar-section-label">WORKSPACE</div>
-      <div class="navbar-nav me-auto">
-        <a class="nav-link active" href="{{ url_for('auth.dashboard') }}"><span class="nav-icon">⌂</span> Dashboard</a>
-        <a class="nav-link" href="{{ url_for('medicines.list_page') }}"><span class="nav-icon">▤</span> Medicines</a>
-        <a class="nav-link" href="{{ url_for('inventory.inventory_page') }}"><span class="nav-icon">▦</span> Inventory & Alerts</a>
-        <a class="nav-link" href="{{ url_for('sales.sales_page') }}"><span class="nav-icon">↗</span> Sales & Billing</a>
-        <a class="nav-link" href="{{ url_for('suppliers.index') }}"><span class="nav-icon">⇄</span> Suppliers & Purchases</a>
-      </div>
-      <div class="sidebar-user"><div class="avatar">{{ username[:1]|upper }}</div><div class="user-meta"><strong>{{ username }}</strong><span>{{ role|title }}</span></div><form method="post" action="{{ url_for('auth.logout') }}" class="m-0"><button class="signout-link" title="Sign out" aria-label="Sign out">↪</button></form></div>
-    </div>
+{% extends "base.html" %}
+{% set active_nav = 'dashboard' %}
+{% block title %}Dashboard{% endblock %}
+
+{#- Optional context (all have safe fallbacks):
+    currency, kpis{sales_today,sales_delta,orders_today,low_stock,expiring},
+    sales_trend[{label,value}], top_categories[{label,value}],
+    low_stock_items[{name,quantity,reorder_level}], expiring_items[{name,batch,expiry_date,days_left}],
+    recent_sales[{invoice,customer,items,total,status,date}], nav_urls -#}
+
+{% block content %}
+{% set k = kpis|default({}) %}
+{% set cur = currency|default('EGP') %}
+{% set u = nav_urls|default({}) %}
+{% set low = low_stock_items|default([]) %}
+{% set exp = expiring_items|default([]) %}
+{% set sales = recent_sales|default([]) %}
+{% set tone = {'paid':'success','completed':'success','delivered':'success','pending':'warning','ongoing':'warning','partial':'warning','cancelled':'danger','canceled':'danger','refunded':'danger','failed':'danger'} %}
+
+<div class="page-head">
+  <div>
+    <h1 id="page-title" data-testid="page-title">Dashboard</h1>
+    <p>Here’s what’s happening at your pharmacy today.</p>
   </div>
-</nav>
+  <div class="page-head__actions">
+    <a class="btn btn--ghost" data-testid="dash-add-stock" href="{{ u.get('inventory', '/inventory') }}"><svg class="i i--sm" aria-hidden="true"><use href="#i-box"/></svg>Add stock</a>
+    <a class="btn btn--primary" data-testid="dash-new-sale" href="{{ u.get('sales', '/sales') }}"><svg class="i i--sm" aria-hidden="true"><use href="#i-plus"/></svg>New sale</a>
+  </div>
+</div>
 
-<main class="app-main">
-  <header class="app-topbar"><div><span class="breadcrumb-label">Workspace / Overview</span><div class="topbar-title">Pharmacy overview</div></div><div class="topbar-right"><span class="live-dot"></span><span>System overview</span><span class="topbar-date">{{ now_label if now_label else "Operations dashboard" }}</span></div></header>
-  <section class="page-intro"><div><div class="eyebrow">PHARMACY OPERATIONS</div><h1>Good day, {{ username }}.</h1><p>Here’s what’s happening in your pharmacy.</p></div><div class="intro-actions"><a class="btn btn-primary" href="{{ url_for('sales.sales_page') }}">＋ New sale</a><a class="btn btn-soft" href="{{ url_for('medicines.create_page') }}">Add medicine</a></div></section>
+<section class="grid-kpi" aria-label="Key metrics" data-testid="kpi-grid">
+  <article class="card kpi" data-testid="kpi-sales-today">
+    <div class="kpi__top">
+      <span class="kpi__chip kpi__chip--blue"><svg class="i" aria-hidden="true"><use href="#i-trend"/></svg></span>
+      {% if k.sales_delta is defined and k.sales_delta is not none %}
+        {% set d = k.sales_delta|float %}
+        <span class="delta {{ 'delta--up' if d >= 0 else 'delta--down' }}"><svg class="i i--sm" aria-hidden="true"><use href="#i-{{ 'up' if d >= 0 else 'down' }}"/></svg>{{ '%+.1f'|format(d) }}%</span>
+      {% endif %}
+    </div>
+    <div><p class="kpi__label">Today’s sales</p>
+    <p class="kpi__value">{{ '{:,.2f}'.format(k.sales_today|default(0)|float) }} {{ cur }}</p></div>
+    <p class="kpi__foot">Compared with yesterday</p>
+  </article>
 
-  <section class="metric-grid">
-    <article class="metric-card"><div class="metric-top"><span class="metric-icon purple">▤</span><span class="metric-caption">CATALOG</span></div><div class="metric-value">{{ total_medicines }}</div><div class="metric-label">Active medicines</div><div class="metric-foot">Available in your catalog</div></article>
-    <article class="metric-card"><div class="metric-top"><span class="metric-icon rose">!</span><span class="metric-caption">ATTENTION</span></div><div class="metric-value">{{ low_stock_items|length }}</div><div class="metric-label">Low-stock medicines</div><div class="metric-foot">Items at or below reorder level</div></article>
-    <article class="metric-card expiry-metric"><div class="metric-top"><span class="metric-icon red">⌁</span><span class="metric-caption">EXPIRED</span></div><h6 class="metric-label expiry-label">Expired Medicines</h6><h2 class="metric-value expiry-value">{{ expired_count }}</h2><div class="metric-foot">Remove from active stock</div></article>
-    <article class="metric-card expiry-metric"><div class="metric-top"><span class="metric-icon amber">◷</span><span class="metric-caption">EXPIRY WATCH</span></div><h6 class="metric-label expiry-label">Expiring Soon</h6><h2 class="metric-value expiry-value">{{ expiring_count }}</h2><div class="metric-foot">Review upcoming expirations</div></article>
-  </section>
+  <article class="card kpi" data-testid="kpi-orders-today">
+    <div class="kpi__top"><span class="kpi__chip kpi__chip--green"><svg class="i" aria-hidden="true"><use href="#i-receipt"/></svg></span></div>
+    <div><p class="kpi__label">Invoices today</p>
+    <p class="kpi__value">{{ '{:,}'.format(k.orders_today|default(0)|int) }}</p></div>
+    <p class="kpi__foot">Completed and pending</p>
+  </article>
 
-  <section class="dashboard-grid">
-    <article class="panel sales-panel">
-      <div class="panel-heading"><div><h2>Sales activity</h2><p>Revenue over the last 7 days</p></div><a href="{{ url_for('sales.sales_page') }}" class="panel-link">View sales <span>→</span></a></div>
-      <div class="sales-summary"><div><span class="summary-label">Today's revenue</span><strong>{{ "%.2f"|format(daily_sales) }} <small>EGP</small></strong></div><span class="summary-note">{{ "Sales recorded today" if has_sales_today else "No sales recorded today" }}</span></div>
-      <div class="bar-chart" role="img" aria-label="Daily revenue for the last seven days">
-        {% for day in weekly_sales %}
-        <div class="bar-column"><div class="bar-value">{% if day.revenue > 0 %}{{ "%.0f"|format(day.revenue) }}{% endif %}</div><div class="bar-track"><div class="bar-fill" style="height:{{ ((day.revenue / max_weekly_sales * 100) if max_weekly_sales else 0)|round|int }}%"></div></div><span class="bar-day">{{ day.label }}</span></div>
+  <article class="card kpi" data-testid="kpi-low-stock">
+    <div class="kpi__top"><span class="kpi__chip kpi__chip--orange"><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg></span></div>
+    <div><p class="kpi__label">Low-stock items</p>
+    <p class="kpi__value">{{ '{:,}'.format(k.low_stock|default(low|length)|int) }}</p></div>
+    <p class="kpi__foot">At or below reorder level</p>
+  </article>
+
+  <article class="card kpi" data-testid="kpi-expiring">
+    <div class="kpi__top"><span class="kpi__chip kpi__chip--red"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg></span></div>
+    <div><p class="kpi__label">Expiring in 30 days</p>
+    <p class="kpi__value">{{ '{:,}'.format(k.expiring|default(exp|length)|int) }}</p></div>
+    <p class="kpi__foot">Batches to sell or return</p>
+  </article>
+</section>
+
+<section class="grid-kpi" aria-label="Expiry counts" data-testid="expiry-counts">
+  <article class="card kpi" data-testid="kpi-expired-medicines">
+    <div><h6>Expired Medicines</h6><h2>{{ expired_count|default(0) }}</h2></div>
+    <p class="kpi__foot">Past their expiry date</p>
+  </article>
+  <article class="card kpi" data-testid="kpi-expiring-soon">
+    <div><h6>Expiring Soon</h6><h2>{{ expiring_count|default(0) }}</h2></div>
+    <p class="kpi__foot">Today through the next 30 days</p>
+  </article>
+</section>
+
+<section class="grid-2" aria-label="Sales insights">
+  <article class="card" data-testid="chart-sales-trend">
+    <div class="card__head"><div><h2>Sales trend</h2><p>Last 7 days</p></div></div>
+    <div class="card__body chart-wrap">
+      <div class="chart" data-chart="trend" data-series='{{ sales_trend|default([])|tojson }}' role="img" aria-label="Sales for the last 7 days">
+        {% for h in [38,56,44,72,60,84,66] %}<div class="chart__col"><div class="chart__bar chart__bar--ghost" style="height:{{ h }}%"></div></div>{% endfor %}
+      </div>
+      {% if not sales_trend|default([]) %}<div class="chart__note"><span>Daily sales will chart here once invoices are recorded.</span></div>{% endif %}
+    </div>
+  </article>
+
+  <article class="card" data-testid="chart-top-categories">
+    <div class="card__head"><div><h2>Top categories</h2><p>By units sold this month</p></div></div>
+    <div class="card__body chart-wrap">
+      <div class="chart chart--h" data-chart="categories" data-series='{{ top_categories|default([])|tojson }}'>
+        {% for w in [86,64,48,30] %}<div class="hrow hrow--ghost"><span class="hrow__track"><span class="hrow__fill" style="width:{{ w }}%"></span></span></div>{% endfor %}
+      </div>
+      {% if not top_categories|default([]) %}<div class="chart__note"><span>Category performance appears after your first sales.</span></div>{% endif %}
+    </div>
+  </article>
+</section>
+
+<section class="grid-eq" aria-label="Alerts">
+  <article class="card" data-testid="alert-low-stock">
+    <div class="card__head"><div><h2>Low stock</h2><p>Reorder soon to avoid stock-outs</p></div><a class="link" href="{{ u.get('procurement', '/suppliers') }}">Reorder</a></div>
+    <div class="card__body">
+      {% if low %}
+      <ul class="list">
+        {% for it in low[:5] %}
+        <li class="list__item">
+          <span class="list__chip kpi__chip--orange"><svg class="i i--sm" aria-hidden="true"><use href="#i-pill"/></svg></span>
+          <div class="list__main"><p class="list__title">{{ it.name|default('Unnamed item') }}</p><p class="list__sub">Reorder level {{ it.reorder_level|default('—') }}</p></div>
+          <span class="badge {{ 'badge--danger' if (it.quantity|default(0)|int) <= 0 else 'badge--warning' }}">{{ it.quantity|default(0) }} left</span>
+        </li>
         {% endfor %}
-      </div><div class="chart-footnote">Daily totals are calculated from recorded sales.</div>
-    </article>
+      </ul>
+      {% else %}<div class="empty"><strong>Stock levels look healthy</strong><span>Items below their reorder level will show up here.</span></div>{% endif %}
+    </div>
+  </article>
 
-    <article class="panel top-products-panel">
-      <div class="panel-heading"><div><h2>Top-selling medicines</h2><p>Units sold in the last 7 days</p></div></div>
-      {% if top_medicines %}
-      <div class="rank-list">{% for item in top_medicines %}<div class="rank-row"><span class="rank-number">{{ loop.index }}</span><span class="rank-name">{{ item.name }}</span><strong>{{ item.units_sold }} <small>units</small></strong></div>{% endfor %}</div>
-      {% else %}<div class="empty-state"><span class="empty-icon">▤</span><strong>No sales data yet</strong><p>Medicine rankings will appear after checkout.</p></div>{% endif %}
-    </article>
-  </section>
+  <article class="card" data-testid="alert-expiring">
+    <div class="card__head"><div><h2>Expiring soon</h2><p>Batches expiring within 30 days</p></div><a class="link" href="{{ u.get('inventory', '/inventory') }}">View stock</a></div>
+    <div class="card__body">
+      {% if exp %}
+      <ul class="list">
+        {% for it in exp[:5] %}
+        {%- set dl = it.days_left|default(none) -%}
+        <li class="list__item">
+          <span class="list__chip kpi__chip--red"><svg class="i i--sm" aria-hidden="true"><use href="#i-clock"/></svg></span>
+          <div class="list__main"><p class="list__title">{{ it.name|default('Unnamed item') }}</p><p class="list__sub">Batch {{ it.batch|default('—') }} · {{ it.expiry_date|default('—') }}</p></div>
+          <span class="badge {{ 'badge--danger' if dl is not none and dl|int <= 7 else 'badge--warning' }}">{{ (dl|string + ' days') if dl is not none else 'Soon' }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}<div class="empty"><strong>No batches expiring soon</strong><span>You’ll see anything close to its expiry date here.</span></div>{% endif %}
+    </div>
+  </article>
+</section>
 
-  <section class="dashboard-grid lower-grid">
-    <article class="panel">
-      <div class="panel-heading"><div><h2>Inventory attention</h2><p>Medicines that may need restocking</p></div><a href="{{ url_for('inventory.inventory_page') }}" class="panel-link">View inventory →</a></div>
-      {% if low_stock_items %}<div class="table-responsive"><table class="table dashboard-table"><thead><tr><th>Medicine</th><th>Category</th><th>Available</th><th>Reorder at</th></tr></thead><tbody>{% for item in low_stock_items %}<tr><td><strong>{{ item.name }}</strong></td><td>{{ item.category or "—" }}</td><td><span class="status-pill danger">{{ item.quantity }} left</span></td><td>{{ item.reorder_level }}</td></tr>{% endfor %}</tbody></table></div>
-      {% else %}<div class="empty-state compact"><span class="empty-icon success">✓</span><strong>Stock levels look good</strong><p>No medicines are currently at or below their reorder level.</p></div>{% endif %}
-    </article>
-    <article class="panel">
-      <div class="panel-heading"><div><h2>Recent transactions</h2><p>Latest completed sales</p></div><a href="{{ url_for('sales.sales_page') }}" class="panel-link">All sales →</a></div>
-      {% if recent_sales %}<div class="transaction-list">{% for sale in recent_sales %}<div class="transaction-row"><span class="transaction-icon">↗</span><div class="transaction-info"><strong>Sale #{{ sale.id }}</strong><span>{{ sale.sale_date }}</span></div><strong class="transaction-total">{{ "%.2f"|format(sale.total) }} EGP</strong></div>{% endfor %}</div>
-      {% else %}<div class="empty-state compact"><span class="empty-icon">↗</span><strong>No transactions yet</strong><p>Completed sales will appear here.</p></div>{% endif %}
-    </article>
-  </section>
-  <footer class="app-footer">PharmaSys <span>·</span> Pharmacy operations workspace</footer>
-</main>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-</body></html>
+<section class="card" style="margin-top:16px" data-testid="recent-sales">
+  <div class="card__head"><div><h2>Recent sales</h2><p>Latest invoices across all counters</p></div><a class="link" href="{{ u.get('sales', '/sales') }}">View all</a></div>
+  <div class="card__body card__body--flush table-wrap table-wrap--stack">
+    <table class="table table--stack" id="recent-sales-table" data-testid="recent-sales-table">
+      <thead><tr><th>Invoice</th><th>Customer</th><th class="num">Items</th><th class="num">Total</th><th>Status</th><th>Date</th></tr></thead>
+      <tbody>
+        {% for s in sales[:8] %}
+        {%- set st = (s.status|default('')|string) -%}
+        <tr>
+          <td data-label="Invoice" class="strong">{{ s.invoice|default(s.id|default('—')) }}</td>
+          <td data-label="Customer">{{ s.customer|default('Walk-in') }}</td>
+          <td data-label="Items" class="num">{{ s['items']|default('—') if s is mapping else (s.items|default('—')) }}</td>
+          <td data-label="Total" class="num strong">{{ cur }} {{ '{:,.2f}'.format(s.total|default(0)|float) }}</td>
+          <td data-label="Status"><span class="badge badge--{{ tone.get(st|lower, 'neutral') }}">{{ st|title if st else 'Unknown' }}</span></td>
+          <td data-label="Date">{{ s.date|default('—') }}</td>
+        </tr>
+        {% else %}
+        <tr class="table__empty"><td colspan="6">No sales yet today. New invoices will appear here.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* Renders [{label, value}] from data-series into bars. Leaves ghost placeholders when empty. */
+(function () {
+  document.querySelectorAll('[data-chart]').forEach(function (el) {
+    var data = [];
+    try { data = JSON.parse(el.getAttribute('data-series') || '[]'); } catch (e) {}
+    if (!Array.isArray(data) || !data.length) return;
+    var max = Math.max.apply(null, data.map(function (d) { return +d.value || 0; })) || 1;
+    var note = el.parentNode.querySelector('.chart__note'); if (note) note.remove();
+    var horiz = el.getAttribute('data-chart') === 'categories';
+    el.innerHTML = '';
+    var fills = [];
+    data.forEach(function (d) {
+      var pct = Math.max(((+d.value || 0) / max) * 100, 3), node, fill;
+      if (horiz) {
+        node = document.createElement('div'); node.className = 'hrow';
+        var l = document.createElement('span'); l.textContent = d.label;
+        var t = document.createElement('span'); t.className = 'hrow__track';
+        fill = document.createElement('span'); fill.className = 'hrow__fill'; t.appendChild(fill);
+        var v = document.createElement('span'); v.className = 'hrow__val'; v.textContent = (+d.value || 0).toLocaleString();
+        node.append(l, t, v);
+      } else {
+        node = document.createElement('div'); node.className = 'chart__col';
+        fill = document.createElement('div'); fill.className = 'chart__bar'; fill.title = d.label + ': ' + (+d.value || 0).toLocaleString();
+        var lab = document.createElement('span'); lab.className = 'chart__lab'; lab.textContent = d.label;
+        node.append(fill, lab);
+      }
+      el.appendChild(node); fills.push([fill, pct]);
+    });
+    requestAnimationFrame(function () { requestAnimationFrame(function () {
+      fills.forEach(function (f) { f[0].style[horiz ? 'width' : 'height'] = f[1] + '%'; });
+    }); });
+  });
+})();
+</script>
+{% endblock %}

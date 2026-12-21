@@ -1,13 +1,241 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Inventory · PharmaSys</title><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"><link href="{{ url_for('static', filename='css/premium-saas.css') }}" rel="stylesheet"></head><body>
-<nav class="navbar navbar-expand-lg navbar-dark app-sidebar"><div class="container-fluid"><a class="navbar-brand" href="{{ url_for('auth.dashboard') }}"><span class="brand-symbol">✚</span> PharmaSys</a><button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-label="Toggle navigation"><span class="navbar-toggler-icon"></span></button><div class="collapse navbar-collapse" id="mainNav"><div class="sidebar-section-label">WORKSPACE</div><div class="navbar-nav me-auto"><a class="nav-link" href="{{ url_for('auth.dashboard') }}"><span class="nav-icon">⌂</span> Dashboard</a><a class="nav-link" href="{{ url_for('medicines.list_page') }}"><span class="nav-icon">▤</span> Medicines</a><a class="nav-link active" href="{{ url_for('inventory.inventory_page') }}"><span class="nav-icon">▦</span> Inventory & Alerts</a><a class="nav-link" href="{{ url_for('sales.sales_page') }}"><span class="nav-icon">↗</span> Sales & Billing</a><a class="nav-link" href="{{ url_for('suppliers.index') }}"><span class="nav-icon">⇄</span> Suppliers & Purchases</a></div><div class="sidebar-user"><div class="avatar">{{ session.get('username','U')[:1]|upper }}</div><div class="user-meta"><strong>{{ session.get('username','User') }}</strong><span>{{ session.get('role','admin')|title }}</span></div><form method="post" action="{{ url_for('auth.logout') }}" class="m-0"><button class="signout-link" title="Sign out" aria-label="Sign out">↪</button></form></div></div></div></nav>
-<main class="workspace-page"><header class="app-topbar"><div><span class="breadcrumb-label">Workspace / Stock control</span><div class="topbar-title">Inventory & alerts</div></div><div class="topbar-right"><span class="live-dot"></span> Live inventory</div></header>
-<section class="page-intro"><div><div class="eyebrow">INVENTORY MANAGEMENT</div><h1>Inventory</h1><p>Monitor medicine quantities, batches and expiry dates in one place.</p></div><a class="btn btn-primary" href="{{ url_for('medicines.create_page') }}">＋ Add medicine</a></section>
-<section class="inventory-summary"><div class="inventory-stat"><span class="inventory-stat-icon">▤</span><div><strong>{{ medicines|length }}</strong><span>Active medicines</span></div></div><div class="inventory-stat"><span class="inventory-stat-icon">⌁</span><div><strong>{{ low_stock|length }}</strong><span>Low stock</span></div></div><div class="inventory-stat"><span class="inventory-stat-icon">◷</span><div><strong>{{ expired|length }}</strong><span>Expired medicines</span></div></div><div class="inventory-stat"><span class="inventory-stat-icon">◴</span><div><strong>{{ expiring_soon|length }}</strong><span>Expiring in {{ near_expiry_days }} days</span></div></div></section>
-<section class="workspace-toolbar"><div class="workspace-search"><input id="inventory-search" type="search" placeholder="Search medicine, category or manufacturer…" aria-label="Search inventory"></div><select class="workspace-select" id="stock-filter" aria-label="Filter stock"><option value="all">All stock levels</option><option value="low">Low stock</option><option value="healthy">Healthy stock</option><option value="expired">Expired</option><option value="soon">Expiring soon</option></select><span class="count-chip">{{ medicines|length }} medicines</span></section>
-<section class="inventory-table-wrap"><div class="table-responsive"><table class="table inventory-table" id="inventory-table"><thead><tr><th>Medicine</th><th>Category</th><th>Batch / Expiry</th><th>Available stock</th><th>Unit price</th><th>Status</th><th></th></tr></thead><tbody>
-{% for m in medicines %}{% set is_expired = m.expiry_date and m.expiry_date < as_of.isoformat() %}{% set is_soon = m.expiry_date and not is_expired and m.expiry_date <= expiry_limit.isoformat() %}{% set is_low = m.quantity <= m.reorder_level %}
-<tr data-search="{{ (m.name ~ ' ' ~ (m.category or '') ~ ' ' ~ (m.manufacturer or '') ~ ' ' ~ (m.batch_number or ''))|lower }}" data-stock="{% if is_expired %}expired{% elif is_soon %}soon{% elif is_low %}low{% else %}healthy{% endif %}"><td><div class="medicine-cell"><span class="medicine-thumb" aria-hidden="true">✚</span><div><strong>{{ m.name }}</strong><small>{{ m.generic_name or m.manufacturer or 'Medicine catalog' }}</small></div></div></td><td>{{ m.category or '—' }}</td><td><strong>{{ m.batch_number or '—' }}</strong><small class="d-block text-muted">{{ m.expiry_date or 'No expiry date' }}</small></td><td><span class="stock-number">{{ m.quantity }}</span> <small class="text-muted">units</small></td><td>{{ "%.2f"|format(m.price or 0) }} EGP</td><td>{% if is_expired %}<span class="status-pill danger">Expired</span>{% elif is_soon %}<span class="status-pill warning">Expiring soon</span>{% elif is_low %}<span class="status-pill warning">Low stock</span>{% else %}<span class="status-pill success">In stock</span>{% endif %}</td><td><a class="panel-link" href="{{ url_for('medicines.edit_page', medicine_id=m.id) }}">Manage</a></td></tr>
-{% else %}<tr><td colspan="7"><div class="empty-state compact"><strong>No medicines in inventory</strong><p>Add medicines to start tracking stock.</p></div></td></tr>{% endfor %}
-</tbody></table></div></section><footer class="app-footer">PharmaSys <span>·</span> Inventory workspace · Updated {{ as_of.strftime("%d %b %Y") }}</footer></main>
-<script>const search=document.getElementById('inventory-search'),filter=document.getElementById('stock-filter');function filterInventory(){const q=search.value.trim().toLowerCase(),s=filter.value;document.querySelectorAll('#inventory-table tbody tr[data-search]').forEach(row=>{row.hidden=!(row.dataset.search.includes(q)&&(s==='all'||row.dataset.stock===s));});}search.addEventListener('input',filterInventory);filter.addEventListener('change',filterInventory);</script><script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script></body></html>
+{% extends "base.html" %}
+{% set active_nav = 'inventory' %}
+{% block title %}Inventory{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/inventory.css') }}">{% endblock %}
+
+{#- Optional context (all have fallbacks):
+    medicines | inventory : [{id, name, generic, form, strength, category, batch, expiry_date, days_left,
+                              quantity, reorder_level, max_qty, price, edit_url, restock_url, delete_url}]
+    categories[str], kpis{total_skus,low_stock,expiring,out_of_stock}, currency, add_url, nav_urls -#}
+
+{% block content %}
+{% set meds = medicines or inventory or [] %}
+{% set cats = categories or (meds|map(attribute='category')|select|unique|sort|list) %}
+{% set cur = currency or 'EGP' %}
+{% set k = kpis or {} %}
+{% set ns = namespace(low=0, out=0, exp=0) %}
+{% for it in meds %}
+  {% set q = it.quantity|default(0)|int %}{% set r = it.reorder_level|default(0)|int %}
+  {% if q <= 0 %}{% set ns.out = ns.out + 1 %}{% elif q <= r %}{% set ns.low = ns.low + 1 %}{% endif %}
+  {% if it.days_left is defined and it.days_left is not none and it.days_left|int >= 0 and it.days_left|int <= 30 %}{% set ns.exp = ns.exp + 1 %}{% endif %}
+{% endfor %}
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z"/></symbol>
+  <symbol id="i-restock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16V8M8.5 11.5L12 8l3.5 3.5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+</svg>
+
+<div class="page-head">
+  <div>
+    <h1 id="page-title" data-testid="page-title">Inventory</h1>
+    <p>Track stock levels, batches and expiry dates across your pharmacy.</p>
+  </div>
+</div>
+
+<section class="grid-kpi" aria-label="Inventory summary" data-testid="kpi-grid">
+  <article class="card kpi" data-testid="kpi-total-skus">
+    <div class="kpi__top"><span class="kpi__chip kpi__chip--blue"><svg class="i" aria-hidden="true"><use href="#i-box"/></svg></span></div>
+    <div><p class="kpi__label">Total SKUs</p><p class="kpi__value" id="kpi-total-skus-value">{{ '{:,}'.format(k.total_skus|default(meds|length)|int) }}</p></div>
+    <p class="kpi__foot">Active medicines in catalogue</p>
+  </article>
+  <article class="card kpi" data-testid="kpi-low-stock">
+    <div class="kpi__top"><span class="kpi__chip kpi__chip--orange"><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg></span></div>
+    <div><p class="kpi__label">Low stock</p><p class="kpi__value" id="kpi-low-stock-value">{{ '{:,}'.format(k.low_stock|default(ns.low)|int) }}</p></div>
+    <p class="kpi__foot">At or below reorder level</p>
+  </article>
+  <article class="card kpi" data-testid="kpi-expiring">
+    <div class="kpi__top"><span class="kpi__chip kpi__chip--red"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg></span></div>
+    <div><p class="kpi__label">Expiring soon</p><p class="kpi__value" id="kpi-expiring-value">{{ '{:,}'.format(k.expiring|default(ns.exp)|int) }}</p></div>
+    <p class="kpi__foot" id="kpi-expiring-foot">Within the next 30 days</p>
+  </article>
+  <article class="card kpi" data-testid="kpi-out-of-stock">
+    <div class="kpi__top"><span class="kpi__chip kpi__chip--red"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></span></div>
+    <div><p class="kpi__label">Out of stock</p><p class="kpi__value" id="kpi-out-of-stock-value">{{ '{:,}'.format(k.out_of_stock|default(ns.out)|int) }}</p></div>
+    <p class="kpi__foot">Unavailable to sell</p>
+  </article>
+</section>
+
+{% set add_href = add_url or (nav_urls|default({})).get('inventory_add', url_for('medicines.create_page')) %}
+
+{% if not meds %}
+<section class="card empty empty--card" style="margin-top:16px" data-testid="inventory-empty">
+  <span class="empty__icon"><svg class="i" aria-hidden="true"><use href="#i-pill"/></svg></span>
+  <strong>No medicines yet</strong>
+  <span>Add your first medicine to start tracking stock, batches and expiry dates.</span>
+  <a class="btn btn--primary" id="add-medicine-btn" data-testid="add-medicine" href="{{ add_href }}"><svg class="i i--sm" aria-hidden="true"><use href="#i-plus"/></svg>Add Medicine</a>
+</section>
+{% else %}
+
+<form class="card filters" id="inventory-filters" data-testid="inventory-filters" method="get" role="search" style="margin-top:16px" aria-label="Filter inventory">
+  <div class="filters__row">
+    <label class="field field--search">
+      <svg class="i i--sm" aria-hidden="true"><use href="#i-search"/></svg>
+      <input id="inventory-search" data-testid="inventory-search" type="search" name="q" placeholder="Search medicine, generic name or batch…" aria-label="Search medicine, generic name or batch" autocomplete="off">
+    </label>
+    <label class="field">
+      <span class="field__lab">Category</span>
+      <select id="filter-category" data-testid="filter-category" name="category" aria-label="Category">
+        <option value="">All</option>
+        {% for c in cats %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="field">
+      <span class="field__lab">Expiry</span>
+      <select id="filter-expiry" data-testid="filter-expiry" name="expiry" aria-label="Expiry">
+        <option value="">Any date</option>
+        <option value="expired">Expired</option>
+        <option value="30">Within 30 days</option>
+        <option value="90">31–90 days</option>
+        <option value="later">More than 90 days</option>
+      </select>
+    </label>
+    <a class="btn btn--primary" id="add-medicine-btn" data-testid="add-medicine" href="{{ add_href }}"><svg class="i i--sm" aria-hidden="true"><use href="#i-plus"/></svg>Add Medicine</a>
+  </div>
+  <div class="filters__meta">
+    <div class="seg" role="radiogroup" aria-label="Stock status" data-testid="filter-status">
+      {% for val, lab in [('all','All'),('in','In Stock'),('low','Low Stock'),('out','Out of Stock')] %}
+      <label><input type="radio" name="status" value="{{ val }}" data-testid="status-{{ val }}"{% if val == 'all' %} checked{% endif %}><span class="seg__item">{{ lab }}<span class="seg__n" data-count="{{ val }}">0</span></span></label>
+      {% endfor %}
+    </div>
+    <p class="filters__count" aria-live="polite"><span id="inventory-count" data-testid="inventory-count">Showing {{ meds|length }} of {{ meds|length }} medicines</span> <button type="button" class="link filters__reset" id="filters-reset" data-testid="filters-reset" hidden>Reset filters</button></p>
+  </div>
+</form>
+
+<section class="card" style="margin-top:16px" data-testid="inventory-list">
+  <div class="card__body card__body--flush table-wrap table-wrap--stack">
+    <table class="table table--stack table--inv" id="inventory-table" data-testid="inventory-table">
+      <thead><tr>
+        <th>Medicine</th><th>Category</th><th>Batch #</th><th>Expiry</th><th>Stock qty</th><th class="num">Unit price ({{ cur }})</th><th>Status</th><th class="num">Actions</th>
+      </tr></thead>
+      <tbody>
+      {% for it in meds %}
+        {%- set qty = it.quantity|default(0)|int -%}
+        {%- set rl = it.reorder_level|default(0)|int -%}
+        {%- set cap = [ ((it.max_qty|default(0)|int) or (rl * 3) or 100), qty ]|max -%}
+        {%- set pct = [ ((qty / cap * 100)|round|int), 100 ]|min -%}
+        {%- set stock = 'out' if qty <= 0 else ('low' if qty <= rl else 'in') -%}
+        {%- set slab = {'out':'Out of stock','low':'Low stock','in':'In stock'}[stock] -%}
+        {%- set stone = {'out':'danger','low':'warning','in':'success'}[stock] -%}
+        {%- set ed = it.expiry_date|default(none) -%}
+        {%- set has_dt = ed is not none and ed.strftime is defined -%}
+        {%- set iso = ed.strftime('%Y-%m-%d') if has_dt else (ed|string if ed else '') -%}
+        {%- set disp = ed.strftime('%d %b %Y') if has_dt else (ed|string if ed else '—') -%}
+        {%- set dl = (it.days_left|int) if (it.days_left is defined and it.days_left is not none) else '' -%}
+        {%- set etone = 'neutral' if dl == '' else ('danger' if dl <= 7 else ('warning' if dl <= 30 else 'success')) -%}
+        {%- set rid = it.id|default(loop.index) -%}
+        <tr data-row data-testid="inventory-row-{{ rid }}" data-stock="{{ stock }}" data-category="{{ it.category|default('') }}"
+            data-expiry="{{ iso }}" data-days="{{ dl }}"
+            data-search="{{ ((it.name|default('')) ~ ' ' ~ (it.generic|default('')) ~ ' ' ~ (it.batch|default(''))) | lower }}">
+          <td data-label="Medicine" class="inv-name">
+            <strong>{{ it.name|default('Unnamed medicine') }}</strong>
+            <span>{{ [it.generic|default(''), it.strength|default(''), it.form|default('')]|select|join(' · ') or '—' }}</span>
+          </td>
+          <td data-label="Category">{% if it.category %}<span class="tag">{{ it.category }}</span>{% else %}—{% endif %}</td>
+          <td data-label="Batch #" class="mono">{{ it.batch|default('—') }}</td>
+          <td data-label="Expiry"><div class="exp"><small>{{ disp }}</small>
+            <span class="badge badge--{{ etone }} js-exp-pill" data-testid="expiry-pill-{{ rid }}">{% if dl == '' %}—{% elif dl < 0 %}Expired{% elif dl == 0 %}Expires today{% else %}{{ dl }} day{{ '' if dl == 1 else 's' }} left{% endif %}</span></div></td>
+          <td data-label="Stock qty"><div class="stock"><div class="stock__num"><span>{{ '{:,}'.format(qty) }}</span><small>min {{ rl }}</small></div>
+            <div class="stockbar stockbar--{{ stock }}" role="progressbar" aria-valuemin="0" aria-valuemax="{{ cap }}" aria-valuenow="{{ qty }}" aria-label="Stock level"><span style="width:{{ pct }}%"></span></div></div></td>
+          <td data-label="Unit price ({{ cur }})" class="num">{{ '{:,.2f}'.format(it.price|default(0)|float) }}</td>
+          <td data-label="Status"><span class="badge badge--{{ stone }}" data-testid="status-badge-{{ rid }}">{{ slab }}</span></td>
+          <td class="cell-actions"><div class="row-actions">
+            <a class="row-btn" data-testid="edit-{{ rid }}" href="{{ it.edit_url }}" title="Edit" aria-label="Edit {{ it.name|default('medicine') }}"><svg class="i i--sm" aria-hidden="true"><use href="#i-edit"/></svg><span>Edit</span></a>
+            <a class="row-btn row-btn--restock" data-testid="restock-{{ rid }}" href="{{ it.restock_url }}" title="Restock" aria-label="Restock {{ it.name|default('medicine') }}"><svg class="i i--sm" aria-hidden="true"><use href="#i-restock"/></svg><span>Restock</span></a>
+            <form class="js-delete" method="post" action="{{ it.delete_url }}" data-name="{{ it.name|default('this medicine') }}">
+              {%- if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif -%}
+              <button class="row-btn row-btn--danger" data-testid="delete-{{ rid }}" type="submit" title="Deactivate" aria-label="Delete {{ it.name|default('medicine') }}"><svg class="i i--sm" aria-hidden="true"><use href="#i-trash"/></svg><span>Deactivate</span></button>
+            </form>
+          </div></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <div class="empty" id="inventory-nomatch" data-testid="inventory-nomatch" hidden>
+      <strong>No medicines match these filters</strong><span>Try a different search term or clear the filters.</span>
+      <button type="button" class="btn btn--ghost" id="nomatch-reset">Reset filters</button>
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* Live filtering + KPI sync. Add data-server="true" to #inventory-filters to let the form submit (GET) to Flask instead. */
+(function () {
+  var form = document.getElementById('inventory-filters'); if (!form) return;
+  var rows = [].slice.call(document.querySelectorAll('#inventory-table tbody tr[data-row]'));
+  var $ = function (id) { return document.getElementById(id); };
+  var q = $('inventory-search'), cat = $('filter-category'), ex = $('filter-expiry');
+  var today = new Date(); today.setHours(0, 0, 0, 0);
+
+  function daysOf(r) {
+    var v = r.getAttribute('data-days');
+    if (v !== null && v !== '' && !isNaN(+v)) return +v;
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(r.getAttribute('data-expiry') || '');
+    return m ? Math.round((new Date(+m[1], +m[2] - 1, +m[3]) - today) / 864e5) : null;
+  }
+  function pill(d) {
+    if (d < 0) return ['danger', 'Expired'];
+    if (d === 0) return ['danger', 'Expires today'];
+    return [d <= 7 ? 'danger' : d <= 30 ? 'warning' : 'success', d + (d === 1 ? ' day left' : ' days left')];
+  }
+  rows.forEach(function (r) {
+    var d = daysOf(r); r._d = d;
+    var el = r.querySelector('.js-exp-pill');
+    if (d === null || !el) return;
+    var p = pill(d); el.className = 'badge badge--' + p[0] + ' js-exp-pill'; el.textContent = p[1];
+  });
+
+  function expOk(d, f) {
+    if (!f) return true; if (d === null) return false;
+    return f === 'expired' ? d < 0 : f === '30' ? d >= 0 && d <= 30 : f === '90' ? d > 30 && d <= 90 : d > 90;
+  }
+  function status() { var c = form.querySelector('input[name=status]:checked'); return c ? c.value : 'all'; }
+  function put(id, n) { var e = $(id); if (e) e.textContent = n.toLocaleString(); }
+
+  function syncStats() {
+    var c = { all: rows.length, 'in': 0, low: 0, out: 0 }, soon = 0, gone = 0;
+    rows.forEach(function (r) {
+      c[r.getAttribute('data-stock')]++;
+      if (r._d !== null) { if (r._d < 0) gone++; else if (r._d <= 30) soon++; }
+    });
+    Object.keys(c).forEach(function (k) { var e = form.querySelector('[data-count="' + k + '"]'); if (e) e.textContent = c[k]; });
+    put('kpi-total-skus-value', c.all); put('kpi-low-stock-value', c.low); put('kpi-out-of-stock-value', c.out); put('kpi-expiring-value', soon);
+    var f = $('kpi-expiring-foot'); if (f) f.textContent = gone ? 'Within 30 days · ' + gone + ' already expired' : 'Within the next 30 days';
+  }
+
+  function apply() {
+    var term = q.value.trim().toLowerCase(), c = cat.value, s = status(), e = ex.value, shown = 0;
+    rows.forEach(function (r) {
+      var ok = (!term || r.getAttribute('data-search').indexOf(term) > -1) &&
+               (!c || r.getAttribute('data-category') === c) &&
+               (s === 'all' || r.getAttribute('data-stock') === s) && expOk(r._d, e);
+      r.hidden = !ok; if (ok) shown++;
+    });
+    $('inventory-count').textContent = 'Showing ' + shown + ' of ' + rows.length + ' medicines';
+    $('inventory-nomatch').hidden = shown > 0;
+    $('filters-reset').hidden = !(term || c || e || s !== 'all');
+  }
+  function reset() { form.reset(); apply(); }
+
+  var p = new URLSearchParams(location.search);
+  if (p.get('q')) q.value = p.get('q');
+  if (p.get('category')) cat.value = p.get('category');
+  if (p.get('expiry')) ex.value = p.get('expiry');
+  var st = p.get('status'), sr = st && form.querySelector('input[name=status][value="' + st + '"]'); if (sr) sr.checked = true;
+
+  q.addEventListener('input', apply);
+  form.addEventListener('change', apply);
+  form.addEventListener('submit', function (e) { if (form.getAttribute('data-server') !== 'true') e.preventDefault(); });
+  $('filters-reset').addEventListener('click', reset);
+  $('nomatch-reset').addEventListener('click', reset);
+  document.querySelector('#inventory-table tbody').addEventListener('submit', function (e) {
+    var f = e.target.closest('.js-delete');
+    if (f && !window.confirm('Delete ' + f.getAttribute('data-name') + '? This can’t be undone.')) e.preventDefault();
+  });
+  syncStats(); apply();
+})();
+</script>
+{% endblock %}

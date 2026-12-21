@@ -1,0 +1,149 @@
+{#- Base layout. Child templates: {% extends "base.html" %} and set active_nav to
+    'dashboard' | 'inventory' | 'sales' | 'procurement'.
+    Optional context: app_name, branch_name, user_name, user_role, nav_urls (dict overriding hrefs). -#}
+{%- set urls = nav_urls|default({}) -%}
+{%- set active = active_nav|default('') -%}
+{%- set NAV = [
+  ('dashboard',   'Dashboard',             '/',           'grid',    'Home'),
+  ('medicines',   'Medicines',             '/medicines',  'pill',    'Meds'),
+  ('inventory',   'Inventory & Alerts',    '/inventory',  'box',     'Stock'),
+  ('sales',       'Sales & Billing',       '/sales',      'receipt', 'Sales'),
+  ('procurement', 'Suppliers & Purchases', '/suppliers',  'truck',   'Orders')
+] -%}
+{%- set uname = user_name|default('Pharmacist') -%}
+<!doctype html>
+<html lang="en" data-sidebar="expanded">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0B4BC4">
+  <title>{% block title %}Dashboard{% endblock %} · {{ app_name|default('Pharmacy ERP') }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <script>try{var s=localStorage.getItem('pharmacy-sidebar');if(s==='collapsed'||s==='expanded')document.documentElement.setAttribute('data-sidebar',s)}catch(e){}</script>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3.3 7.5L12 12.5l8.7-5M12 22V12.5"/></symbol>
+  <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2V3z"/><path d="M9 8h6M9 12h6"/></symbol>
+  <symbol id="i-truck" viewBox="0 0 24 24"><path d="M2 6h11v10H2zM13 9h4l4 4v3h-8z"/><circle cx="6.5" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0112 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 004 0"/></symbol>
+  <symbol id="i-chevrons" viewBox="0 0 24 24"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v5M12 18h.01"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></symbol>
+  <symbol id="i-pill" viewBox="0 0 24 24"><path d="M10.5 20.5a5 5 0 01-7-7l10-10a5 5 0 017 7l-10 10z"/><path d="M8.5 8.5l7 7"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M7 17L17 7M8 7h9v9"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M7 7l10 10M17 8v9H8"/></symbol>
+</svg>
+
+<div class="app" id="app-shell" data-testid="app-shell">
+
+  <aside class="sidebar" id="sidebar" data-testid="sidebar" aria-label="Sidebar">
+    <a class="brand" href="{{ urls.get('dashboard', '/') }}" aria-label="{{ app_name|default('Pharmacy ERP') }} home">
+      <span class="brand__mark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2.4"><path d="M12 5v14M5 12h14"/></svg></span>
+      <span class="brand__name">{{ app_name|default('Pharmacy ERP') }}</span>
+    </a>
+    <nav class="nav" id="main-nav" data-testid="main-nav" aria-label="Main">
+      {% for key, label, href, icon, short in NAV %}
+      <a class="nav__link" id="nav-{{ key }}" data-testid="nav-{{ key }}" data-tip="{{ label|safe }}"
+         href="{{ urls.get(key, href) }}"{% if active == key %} aria-current="page"{% endif %}>
+        <svg class="i" aria-hidden="true"><use href="#i-{{ icon }}"/></svg>
+        <span class="nav__text">{{ label|safe }}</span>
+      </a>
+      {% endfor %}
+    </nav>
+    <div class="sidebar__foot">
+      <div class="branch" data-testid="branch-card">
+        <span class="branch__dot" aria-hidden="true"></span>
+        <div class="branch__text"><strong>{{ branch_name|default('Main branch') }}</strong><span>Open now</span></div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar" id="topbar" data-testid="topbar">
+      <button class="icon-btn" id="sidebar-toggle" data-testid="sidebar-toggle" type="button" aria-controls="sidebar" aria-expanded="true" aria-label="Collapse sidebar">
+        <svg class="i" aria-hidden="true"><use href="#i-chevrons"/></svg>
+      </button>
+      <div class="topbar__greet">
+        <span class="avatar" aria-hidden="true">{{ uname[:1]|upper }}</span>
+        <div><small>Welcome back,</small><strong>{{ uname }}</strong></div>
+      </div>
+      <form class="search" role="search" action="{{ search_action|default('/medicines') }}" method="get">
+        <svg class="i i--sm" aria-hidden="true"><use href="#i-search"/></svg>
+        <input id="global-search" data-testid="global-search" type="search" name="q" placeholder="Search medicines, batches, invoices…" aria-label="Search" autocomplete="off">
+        <kbd aria-hidden="true">/</kbd>
+      </form>
+      <div class="topbar__actions">
+        <button class="icon-btn" type="button" data-testid="notifications" aria-label="Notifications">
+          <svg class="i" aria-hidden="true"><use href="#i-bell"/></svg>
+          {% if notification_count|default(0) %}<span class="icon-btn__dot"></span>{% endif %}
+        </button>
+        <div class="account" data-testid="account">
+          <span class="avatar" aria-hidden="true">{{ uname[:1]|upper }}</span>
+          <div class="account__text"><strong>{{ uname }}</strong><span>{{ user_role|default('Pharmacy staff') }}</span></div>
+        </div>
+      <form class="logout-form" method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="icon-btn" type="submit" aria-label="Sign out">Sign out</button></form>
+      </div>
+    </header>
+
+    <main class="content" id="main-content" data-testid="main-content">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for cat, msg in messages %}
+        {%- set tone = 'danger' if cat in ('error','danger') else ('success' if cat == 'success' else ('warning' if cat == 'warning' else 'info')) -%}
+        <div class="flash flash--{{ tone }}" role="status" data-testid="flash-{{ tone }}">{{ msg }}</div>
+        {% endfor %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <nav class="tabbar" id="mobile-nav" data-testid="mobile-nav" aria-label="Primary">
+    {% set sales_href = urls.get('sales', '/sales') %}
+    {% for key, label, href, icon, short in NAV if key in ('dashboard','inventory') %}
+    <a class="tab" data-testid="mnav-{{ key }}" aria-label="{{ label|safe }}" href="{{ urls.get(key, href) }}"{% if active == key %} aria-current="page"{% endif %}>
+      <svg class="i" aria-hidden="true"><use href="#i-{{ icon }}"/></svg><span>{{ short }}</span>
+    </a>
+    {% endfor %}
+    <a class="tabbar__fab" data-testid="mnav-new-sale" aria-label="New sale" href="{{ sales_href }}">
+      <svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>
+    </a>
+    <a class="tab" data-testid="mnav-sales" aria-label="Sales & Billing" href="{{ sales_href }}"{% if active == 'sales' %} aria-current="page"{% endif %}>
+      <svg class="i" aria-hidden="true"><use href="#i-receipt"/></svg><span>Sales</span>
+    </a>
+    <button class="tab" id="more-btn" data-testid="mnav-more" type="button" aria-haspopup="dialog" aria-controls="more-drawer" aria-expanded="false" aria-label="More">
+      <svg class="i" aria-hidden="true"><use href="#i-dots"/></svg><span>More</span>
+    </button>
+  </nav>
+
+  <div class="drawer-backdrop" id="drawer-backdrop"></div>
+  <div class="drawer" id="more-drawer" data-testid="more-drawer" role="dialog" aria-modal="true" aria-label="All modules" aria-hidden="true" inert>
+    <div class="drawer__grip" aria-hidden="true"></div>
+    <div class="drawer__head">
+      <h2>All modules</h2>
+      <button class="icon-btn" id="drawer-close" type="button" aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="drawer__grid">
+      {% for key, label, href, icon, short in NAV %}
+      <a class="tile" data-testid="drawer-nav-{{ key }}" href="{{ urls.get(key, href) }}"{% if active == key %} aria-current="page"{% endif %}>
+        <svg class="i" aria-hidden="true"><use href="#i-{{ icon }}"/></svg><span>{{ label|safe }}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/nav.js') }}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
