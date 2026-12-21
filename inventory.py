@@ -1,5 +1,5 @@
 from datetime import date, timedelta
-from flask import Blueprint, render_template, url_for
+from flask import Blueprint, render_template, url_for, url_for
 from app.auth import login_required
 
 
@@ -71,7 +71,47 @@ def create_inventory_blueprint(get_db):
         connection = get_db()
         try:
             status = get_inventory_status(connection)
-            return render_template("inventory.html", **status)
+            today = status["as_of"]
+            medicines = []
+            for original in status["medicines"]:
+                item = dict(original)
+                expiry = item.get("expiry_date")
+                days_left = None
+                if expiry:
+                    try:
+                        days_left = (date.fromisoformat(str(expiry)[:10]) - today).days
+                    except ValueError:
+                        pass
+                item.update({
+                    "generic": item.get("generic_name") or "",
+                    "batch": item.get("batch_number") or "",
+                    "days_left": days_left,
+                    "max_qty": max(
+                        int(item.get("quantity") or 0),
+                        int(item.get("reorder_level") or 0) * 3,
+                        100,
+                    ),
+                    "edit_url": url_for("medicines.edit_page", medicine_id=item["id"]),
+                    "restock_url": url_for("suppliers.index"),
+                    "delete_url": url_for("medicines.deactivate", medicine_id=item["id"]),
+                })
+                medicines.append(item)
+            categories = sorted({m["category"] for m in medicines if m.get("category")})
+            return render_template(
+                "inventory.html",
+                medicines=medicines,
+                categories=categories,
+                currency="EGP",
+                add_url=url_for("medicines.create_page"),
+                kpis={
+                    "total_skus": len(medicines),
+                    "low_stock": len(status["low_stock"]),
+                    "expiring": len(status["expiring_soon"]),
+                    "out_of_stock": sum(
+                        1 for m in medicines if int(m.get("quantity") or 0) <= 0
+                    ),
+                },
+            )
         finally:
             connection.close()
     return inventory
