@@ -1,8 +1,234 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sales & Billing · PharmaFlow</title><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"><style>
-:root{--bg:#f7f6fb;--ink:#25213b;--muted:#89849e;--line:#ece9f4;--purple:#7858d8;--soft:#f1edff;--nav:#211b3b}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px 'DM Sans',system-ui,sans-serif}.layout{display:flex;min-height:100vh}.side{width:248px;background:var(--nav);padding:27px 17px;color:white;flex-shrink:0}.brand{display:block;color:#fff;text-decoration:none;font-size:18px;font-weight:800;padding:4px 10px 36px}.brand b{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:12px;background:linear-gradient(145deg,#aa91ff,#7754db);margin-right:10px}.label{font-size:10px;letter-spacing:1.6px;color:#8c84a9;padding:0 12px;margin:17px 0 9px;text-transform:uppercase}.nav a{display:flex;gap:12px;color:#bcb5d4;text-decoration:none;padding:11px 13px;border-radius:12px;font-weight:600;margin:3px 0}.nav a.active,.nav a:hover{background:#ffffff17;color:#fff}.main{flex:1;min-width:0}.top{height:76px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 38px}.logout{border:0;border-radius:999px;padding:9px 15px;background:var(--soft);color:var(--purple);font-weight:700;cursor:pointer}.content{max-width:1450px;padding:34px 38px 50px;margin:auto}h1{font-size:29px;letter-spacing:-1px;margin:5px 0}.eyebrow{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--purple);font-weight:800}.sub{color:var(--muted);margin:0 0 23px}.card{background:white;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 5px 25px #30205d08;margin-bottom:19px}.head{padding:20px 22px;border-bottom:1px solid var(--line);font-weight:800}.body{padding:22px}.field label{display:block;font-size:12px;font-weight:700;margin-bottom:7px}.field input,.field select{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--ink);font:inherit}.line{display:grid;grid-template-columns:2fr 1fr auto;gap:12px;align-items:end;margin-bottom:12px}.btn{display:inline-flex;border:1px solid var(--line);background:#fff;color:var(--ink);padding:10px 16px;border-radius:999px;font:700 13px 'DM Sans';cursor:pointer;text-decoration:none}.primary{background:linear-gradient(135deg,#8c70ec,#6d4bd1);border-color:transparent;color:#fff;box-shadow:0 5px 14px #7656d633}.outline{color:var(--purple);border-color:#ded5fa;background:#faf8ff}.danger{color:#c63d5b}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:13px}.alert{padding:11px 14px;border-radius:12px;background:#f1edff;color:#5c43a3;margin-bottom:12px}.alert.danger{background:#fff0f3;color:#af2d4a}.table-scroll{overflow:auto}table{width:100%;border-collapse:collapse;min-width:580px}th,td{padding:13px 22px;text-align:left;border-bottom:1px solid #f1eff6;font-size:13px}th{background:#fcfbfe;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:1px}td:first-child{font-weight:700}tbody tr:last-child td{border:0}.pill{display:inline-flex;padding:5px 10px;border-radius:999px;font-size:11px;font-weight:800;background:var(--soft);color:var(--purple)}.empty{text-align:center;color:var(--muted);padding:25px}.remove{border:0;border-radius:50%;height:38px;width:38px;background:#fff0f3;color:#c63d5b;font-size:18px;cursor:pointer}
-@media(max-width:1000px){.side{width:205px}.content{padding:28px 22px}}@media(max-width:650px){.side{width:66px;padding:20px 8px}.brand{font-size:0;padding:0 8px 25px}.brand b{margin:0}.label,.nav a span{display:none}.nav a{justify-content:center;padding:13px 4px}.top{height:65px;padding:0 14px}.content{padding:24px 13px}.line{grid-template-columns:1fr 1fr}.line .remove{grid-column:2;justify-self:end;margin-top:-46px}}
-</style></head><body><div class="layout"><aside class="side"><a class="brand" href="{{ url_for('auth.dashboard') }}"><b>✣</b>PharmaFlow</a><div class="label">Workspace</div><nav class="nav"><a href="{{ url_for('auth.dashboard') }}"><span>⌂　Dashboard</span></a><a href="{{ url_for('medicines.list_page') }}"><span>▦　Medicines</span></a><a href="{{ url_for('inventory.inventory_page') }}"><span>▤　Inventory & Alerts</span></a><a class="active" href="{{ url_for('sales.sales_page') }}"><span>▧　Sales & Billing</span></a><a href="{{ url_for('suppliers.index') }}"><span>♧　Suppliers & Purchases</span></a></nav></aside><div class="main"><header class="top"><span>Workspace / <b>Sales & Billing</b></span><form method="post" action="{{ url_for('auth.logout') }}"><button class="logout">Sign out</button></form></header><main class="content"><div class="eyebrow">Point of sale</div><h1>Sales & Billing</h1><p class="sub">Create a sale, manage line items and review recent receipts.</p>
-{% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="alert {% if category=='danger' or category=='error' %}danger{% endif %}">{{ message }}</div>{% endfor %}{% endwith %}
-<section class="card"><div class="head">Create a sale</div><div class="body"><form method="post" action="{{ url_for('sales.checkout') }}"><div id="sale-lines"><div class="line sale-line"><div class="field"><label>Medicine</label><select name="medicine_id" required><option value="">Choose medicine</option>{% for m in medicines %}<option value="{{ m.id }}">{{ m.name }} — {{ "%.2f"|format(m.price) }} EGP · stock {{ m.quantity }}</option>{% endfor %}</select></div><div class="field"><label>Quantity</label><input type="number" name="quantity" min="1" value="1" required></div><button type="button" class="remove remove-line" aria-label="Remove item">×</button></div></div><div class="actions"><button type="button" id="add-line" class="btn outline">＋ Add item</button><button type="submit" class="btn primary" {% if not medicines %}disabled{% endif %}>Complete sale →</button></div>{% if not medicines %}<p class="sub">Add active medicines before recording a sale.</p>{% endif %}</form></div></section>
-<section class="card"><div class="head">Recent sales <span class="pill" style="float:right">Latest 50</span></div><div class="table-scroll"><table><thead><tr><th>Sale #</th><th>Date</th><th>Total</th><th>Receipt</th></tr></thead><tbody>{% for sale in sales %}<tr><td>#{{ sale.id }}</td><td>{{ sale.sale_date }}</td><td>{{ "%.2f"|format(sale.total) }} EGP</td><td><a class="btn outline" href="{{ url_for('sales.receipt', sale_id=sale.id) }}">View receipt</a></td></tr>{% else %}<tr><td colspan="4" class="empty">No sales recorded yet.</td></tr>{% endfor %}</tbody></table></div></section></main></div></div>
-<script>document.getElementById('add-line').addEventListener('click',()=>{const first=document.querySelector('.sale-line');const clone=first.cloneNode(true);clone.querySelector('select').selectedIndex=0;clone.querySelector('input').value=1;document.getElementById('sale-lines').appendChild(clone)});document.getElementById('sale-lines').addEventListener('click',e=>{if(e.target.classList.contains('remove-line')&&document.querySelectorAll('.sale-line').length>1)e.target.closest('.sale-line').remove()});</script></body></html>
+{% extends "base.html" %}
+{% set active_nav = 'sales' %}
+{% block title %}Sales & Billing{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/sales.css') }}">{% endblock %}
+
+{#- Optional context (all have fallbacks):
+    products | medicines | inventory : [{id, name, generic, strength, form, category, quantity, reorder_level, price, barcode, sku}]
+    categories[str], currency, tax_rate (default 14), checkout_url (default '#': local preview mode),
+    kpis{revenue, transactions, avg_basket, pending}, last_sale{invoice,date,customer,payment,subtotal,discount,tax,total,lines[{name,qty,price}]},
+    recent_sales | sales : [{invoice|id, customer, items_count|lines, payment_method, total, status, date, phone, subtotal, discount, tax, lines[{name,qty,price}]}],
+    pharmacy_name, pharmacy_address, pharmacy_phone -#}
+
+{% block content %}
+{% set prods = products or medicines or inventory or [] %}
+{% set cats = categories or (prods|map(attribute='category')|select|unique|sort|list) %}
+{% set cur = currency or 'EGP' %}
+{% set trate = tax_rate if (tax_rate is defined and tax_rate is not none) else 14 %}
+{% set k = kpis or {} %}
+{% set rsales = recent_sales or sales or [] %}
+{% set rev = k.revenue|default(0)|float %}
+{% set tx = k.transactions|default(0)|int %}
+{% set avg = k.avg_basket|float if k.avg_basket is defined else (rev / tx if tx else 0) %}
+{% set pname = pharmacy_name or app_name or 'Pharmacy ERP' %}
+{% set tone = {'paid':'success','completed':'success','delivered':'success','pending':'warning','ongoing':'warning','partial':'warning','cancelled':'danger','canceled':'danger','refunded':'danger','returned':'danger','failed':'danger'} %}
+
+<div id="sales-root" data-currency="{{ cur }}" data-tax-rate="{{ trate }}" data-local="{{ 'false' if (checkout_url and checkout_url != '#') else 'true' }}">
+
+<div class="page-head">
+  <div>
+    <h1 id="page-title" data-testid="page-title">Sales &amp; Billing</h1>
+    <p>Ring up customers, apply discounts and print invoices.</p>
+  </div>
+</div>
+
+<section class="mini-strip" aria-label="Today at a glance" data-testid="kpi-grid">
+  <article class="card mini" data-testid="kpi-revenue">
+    <span class="kpi__chip kpi__chip--blue"><svg class="i" aria-hidden="true"><use href="#i-trend"/></svg></span>
+    <div><p class="mini__label">Today’s revenue</p><p class="mini__value" id="kpi-revenue-value" data-raw="{{ rev }}"><span class="mini__cur">{{ cur }}</span>{{ '{:,.2f}'.format(rev) }}</p></div>
+  </article>
+  <article class="card mini" data-testid="kpi-transactions">
+    <span class="kpi__chip kpi__chip--green"><svg class="i" aria-hidden="true"><use href="#i-receipt"/></svg></span>
+    <div><p class="mini__label">Transactions</p><p class="mini__value" id="kpi-transactions-value" data-raw="{{ tx }}">{{ '{:,}'.format(tx) }}</p></div>
+  </article>
+  <article class="card mini" data-testid="kpi-avg-basket">
+    <span class="kpi__chip kpi__chip--orange"><svg class="i" aria-hidden="true"><use href="#i-box"/></svg></span>
+    <div><p class="mini__label">Avg. basket</p><p class="mini__value" id="kpi-avg-value"><span class="mini__cur">{{ cur }}</span>{{ '{:,.2f}'.format(avg) }}</p></div>
+  </article>
+  <article class="card mini" data-testid="kpi-pending">
+    <span class="kpi__chip kpi__chip--red"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg></span>
+    <div><p class="mini__label">Pending / returns</p><p class="mini__value" id="kpi-pending-value">{{ '{:,}'.format(k.pending|default(0)|int) }}</p></div>
+  </article>
+</section>
+
+{% if not prods %}
+<section class="card empty empty--card" style="margin-top:16px;padding:56px 16px" data-testid="pos-empty">
+  <strong>No products to sell yet</strong>
+  <span>Add medicines to your inventory and they’ll appear here, ready for checkout.</span>
+  <a class="btn btn--primary" style="margin-top:12px" data-testid="go-inventory" href="{{ (nav_urls|default({})).get('inventory', '/inventory') }}">Go to Inventory</a>
+</section>
+{% else %}
+<div class="pos" id="pos" data-testid="pos">
+
+  <section class="card catalog" id="catalog" data-testid="catalog" aria-label="Product catalog">
+    <div class="catalog__top">
+      <label class="pos-field">
+        <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+        <input id="product-search" data-testid="product-search" type="search" inputmode="search" placeholder="Search medicine or scan barcode…" aria-label="Search medicine or scan barcode" autocomplete="off">
+        <kbd aria-hidden="true">Enter</kbd>
+      </label>
+      <div class="pills" id="category-pills" data-testid="category-pills" role="group" aria-label="Categories">
+        <button type="button" class="pill" data-cat="" aria-pressed="true" data-testid="cat-all">All</button>
+        {% for c in cats %}<button type="button" class="pill" data-cat="{{ c }}" aria-pressed="false" data-testid="cat-{{ loop.index }}">{{ c }}</button>{% endfor %}
+      </div>
+    </div>
+    <div class="grid-prod" id="product-grid" data-testid="product-grid">
+      {% for p in prods %}
+        {%- set qty = p.quantity|default(0)|int -%}
+        {%- set rl = p.reorder_level|default(0)|int -%}
+        {%- set stock = 'out' if qty <= 0 else ('low' if qty <= rl else 'in') -%}
+        {%- set pid = p.id|default(loop.index) -%}
+        <article class="prod" data-testid="product-{{ pid }}" data-id="{{ pid }}" data-name="{{ p.name|default('Unnamed') }}" data-price="{{ p.price|default(0)|float }}"
+                 data-qty="{{ qty }}" data-reorder="{{ rl }}" data-stock="{{ stock }}" data-category="{{ p.category|default('') }}" data-barcode="{{ p.barcode|default(p.sku|default('')) }}"
+                 data-search="{{ ((p.name|default('')) ~ ' ' ~ (p.generic|default('')) ~ ' ' ~ (p.barcode|default('')) ~ ' ' ~ (p.sku|default(''))) | lower }}">
+          <div>
+            <p class="prod__name">{{ p.name|default('Unnamed medicine') }}</p>
+            <p class="prod__meta">{{ [p.generic|default(''), p.strength|default(''), p.form|default('')]|select|join(' · ') or '—' }}</p>
+          </div>
+          <span class="badge badge--{{ {'out':'danger','low':'warning','in':'success'}[stock] }} js-stock" style="align-self:flex-start">{{ 'Out of stock' if stock == 'out' else (('Low · ' ~ qty) if stock == 'low' else (qty ~ ' in stock')) }}</span>
+          <div class="prod__foot">
+            <span class="prod__price"><small>{{ cur }}</small>{{ '{:,.2f}'.format(p.price|default(0)|float) }}</span>
+            <button type="button" class="btn btn--primary btn--sm js-add" data-testid="add-{{ pid }}" aria-label="Add {{ p.name|default('medicine') }} to cart"{% if stock == 'out' %} disabled{% endif %}><svg class="i i--sm" aria-hidden="true"><use href="#i-plus"/></svg>Add</button>
+          </div>
+        </article>
+      {% endfor %}
+      <div class="empty" id="product-nomatch" data-testid="product-nomatch" hidden style="grid-column:1/-1">
+        <strong>No products match your search</strong><span>Check the spelling or try another category.</span>
+        <button type="button" class="btn btn--ghost btn--sm" id="nomatch-reset">Clear search</button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="card cart" id="cart-panel" data-testid="cart-panel" aria-label="Cart and billing">
+    <form id="checkout-form" data-testid="checkout-form" method="post" action="{{ checkout_url or url_for('sales.checkout') }}">
+      {%- if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+      <div id="cart-inputs" hidden></div>
+      <div class="cart__head">
+        <h2>Current sale <span class="count" id="cart-count" data-testid="cart-count">0</span></h2>
+        <button type="button" class="linkbtn" id="cart-clear" data-testid="cart-clear">Clear</button>
+      </div>
+      <ul class="cart__lines" id="cart-lines" data-testid="cart-lines"></ul>
+      <div class="cart__empty" id="cart-empty" data-testid="cart-empty"><strong style="color:var(--c-text)">Cart is empty</strong><span>Search or tap Add on a medicine to start a sale.</span></div>
+
+      <div class="cart__sec">
+        <label class="cart__lab" for="discount-value">Discount</label>
+        <div class="disc">
+          <input class="pos-input" id="discount-value" data-testid="discount-value" name="discount_value" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00">
+          <div class="chipset" role="radiogroup" aria-label="Discount type">
+            <label class="chip"><input type="radio" name="discount_type" value="percent" checked data-testid="discount-percent"><span>%</span></label>
+            <label class="chip"><input type="radio" name="discount_type" value="amount" data-testid="discount-amount"><span>{{ cur }}</span></label>
+          </div>
+        </div>
+      </div>
+
+      <div class="cart__sec">
+        <label class="switch"><span>Apply tax ({{ trate }}%)</span>
+          <input type="checkbox" id="tax-toggle" data-testid="tax-toggle" name="apply_tax" value="1" role="switch"><span class="switch__track" aria-hidden="true"></span>
+        </label>
+      </div>
+
+      <div class="cart__sec">
+        <span class="cart__lab" id="pay-lab">Payment method</span>
+        <div class="chipset chipset--pay" role="radiogroup" aria-labelledby="pay-lab" data-testid="payment-methods">
+          {% for val, lab in [('cash','Cash'),('card','Card'),('wallet','Wallet'),('insurance','Insurance')] %}
+          <label class="chip"><input type="radio" name="payment_method" value="{{ val }}" data-label="{{ lab }}" data-testid="pay-{{ val }}"{% if val == 'cash' %} checked{% endif %}><span>{{ lab }}</span></label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="cart__sec">
+        <span class="cart__lab">Customer (optional)</span>
+        <div class="two">
+          <input class="pos-input" id="customer-name" data-testid="customer-name" name="customer_name" type="text" placeholder="Name" autocomplete="off" aria-label="Customer name">
+          <input class="pos-input" id="customer-phone" data-testid="customer-phone" name="customer_phone" type="tel" placeholder="Phone" autocomplete="off" aria-label="Customer phone">
+        </div>
+      </div>
+
+      <div class="cart__sec sums" data-testid="cart-totals">
+        <div class="sum"><span>Subtotal</span><b id="sum-subtotal" data-testid="sum-subtotal">{{ cur }} 0.00</b></div>
+        <div class="sum"><span>Discount</span><b id="sum-discount" data-testid="sum-discount">{{ cur }} 0.00</b></div>
+        <div class="sum"><span>Tax</span><b id="sum-tax" data-testid="sum-tax">{{ cur }} 0.00</b></div>
+        <div class="sum sum--total"><span>Total</span><b id="sum-total" data-testid="sum-total">{{ cur }} 0.00</b></div>
+      </div>
+
+      <div class="cart__cta">
+        <button class="btn btn--primary btn--lg" id="complete-btn" data-testid="complete-sale" type="submit" disabled>Complete Sale</button>
+      </div>
+    </form>
+  </aside>
+</div>
+
+<a class="cart-jump" id="cart-jump" data-testid="cart-jump" href="#cart-panel" hidden><span id="cart-jump-label">0 items</span><strong id="cart-jump-total">{{ cur }} 0.00</strong></a>
+{% endif %}
+
+<section class="card" style="margin-top:16px" data-testid="recent-sales">
+  <div class="card__head"><div><h2>Recent sales</h2><p>View or reprint a receipt</p></div></div>
+  <div class="card__body card__body--flush table-wrap table-wrap--stack">
+    <table class="table table--stack table--sales" id="recent-sales-table" data-testid="recent-sales-table">
+      <thead><tr><th>Invoice #</th><th>Customer</th><th class="num">Items</th><th>Payment</th><th class="num">Total ({{ cur }})</th><th>Status</th><th class="num">Receipt</th></tr></thead>
+      <tbody id="sales-body">
+      {% for s in rsales[:10] %}
+        {%- set inv = s.invoice|default(s.id|default(loop.index)) -%}
+        {%- set st = (s.status|default('')|string) -%}
+        {%- set sl = s.lines|default([]) -%}
+        {%- set cnt = s.items_count if s.items_count is defined else (sl|length) -%}
+        {%- set pay = (s.payment_method|default(s.payment|default('—')))|string|title -%}
+        {%- set sale = {'invoice': inv|string, 'date': s.date|default(''), 'customer': s.customer|default(''), 'phone': s.phone|default(''), 'payment': pay,
+                        'subtotal': s.subtotal|default(s.total|default(0)), 'discount': s.discount|default(0), 'tax': s.tax|default(0), 'total': s.total|default(0), 'lines': sl} -%}
+        <tr data-testid="sale-row-{{ inv }}" data-sale='{{ sale|tojson }}'>
+          <td data-label="Invoice #" class="strong">{{ inv }}</td>
+          <td data-label="Customer">{{ s.customer or 'Walk-in' }}</td>
+          <td data-label="Items" class="num">{{ cnt }}</td>
+          <td data-label="Payment">{{ pay }}</td>
+          <td data-label="Total ({{ cur }})" class="num strong">{{ '{:,.2f}'.format(s.total|default(0)|float) }}</td>
+          <td data-label="Status"><span class="badge badge--{{ tone.get(st|lower, 'neutral') }}">{{ st|title if st else 'Unknown' }}</span></td>
+          <td class="cell-actions"><div class="acts">
+            <button type="button" class="act-btn" data-action="view" data-testid="view-{{ inv }}">View</button>
+            <button type="button" class="act-btn" data-action="print" data-testid="print-{{ inv }}">Print</button>
+          </div></td>
+        </tr>
+      {% else %}
+        <tr class="table__empty"><td colspan="7">No sales yet. Completed sales will appear here.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<dialog class="invoice-dialog" id="invoice-dialog" data-testid="invoice-dialog" aria-labelledby="inv-title">
+  <div class="invoice" id="invoice-sheet">
+    <div class="invoice__brand">
+      <span class="brand__mark"><svg class="i" aria-hidden="true" style="stroke-width:2.4"><use href="#i-plus"/></svg></span>
+      <div><h2 id="inv-title">{{ pname }}</h2><p>{{ branch_name or 'Main branch' }}{% if pharmacy_address %} · {{ pharmacy_address }}{% endif %}{% if pharmacy_phone %} · {{ pharmacy_phone }}{% endif %}</p></div>
+      <span class="invoice__tag">Invoice</span>
+    </div>
+    <dl class="inv-meta">
+      <div><dt>Invoice #</dt><dd id="inv-no" data-testid="invoice-number">—</dd></div>
+      <div><dt>Date &amp; time</dt><dd id="inv-date">—</dd></div>
+      <div><dt>Customer</dt><dd id="inv-customer">—</dd></div>
+      <div><dt>Payment method</dt><dd id="inv-payment">—</dd></div>
+    </dl>
+    <table class="inv-table" data-testid="invoice-lines">
+      <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th></tr></thead>
+      <tbody id="inv-lines"></tbody>
+    </table>
+    <div class="inv-sums">
+      <div class="inv-sum"><span>Subtotal</span><span id="inv-subtotal">—</span></div>
+      <div class="inv-sum" id="inv-row-discount" hidden><span>Discount</span><span id="inv-discount">—</span></div>
+      <div class="inv-sum" id="inv-row-tax" hidden><span>Tax</span><span id="inv-tax">—</span></div>
+      <div class="inv-sum inv-sum--total"><span>Total</span><span id="inv-total" data-testid="invoice-total">—</span></div>
+    </div>
+    <p class="invoice__thanks">Thank you for choosing {{ pname }}. Please keep this receipt for returns.</p>
+  </div>
+  <div class="invoice__bar">
+    <button type="button" class="btn btn--ghost" id="invoice-close" data-testid="invoice-close">Close</button>
+    <button type="button" class="btn btn--primary" id="invoice-print" data-testid="invoice-print">Print</button>
+  </div>
+</dialog>
+
+<div class="sale-toast" id="sale-toast" role="status" aria-live="polite"></div>
+{% if last_sale %}<script type="application/json" id="last-sale">{{ last_sale|tojson }}</script>{% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='js/sales.js') }}" defer></script>{% endblock %}

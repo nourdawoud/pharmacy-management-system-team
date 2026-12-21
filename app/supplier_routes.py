@@ -1,4 +1,5 @@
 """Web interface for supplier and purchase management."""
+from datetime import date
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from supplier_purchase_management import SupplierPurchaseManager
 from app.db import get_connection
@@ -16,11 +17,30 @@ def index():
     conn = get_connection()
     try:
         medicines = conn.execute(
-            "SELECT id, name, quantity FROM medicines WHERE is_active = 1 ORDER BY name COLLATE NOCASE"
+            "SELECT id, name, quantity, price FROM medicines WHERE is_active = 1 ORDER BY name COLLATE NOCASE"
         ).fetchall()
     finally:
         conn.close()
-    return render_template("suppliers.html", suppliers=suppliers, purchases=purchases, medicines=medicines)
+    month_prefix = date.today().strftime("%Y-%m")
+    spend_month = sum(
+        float(p["total_cost"]) for p in purchases
+        if str(p.get("purchased_at", ""))[:7] == month_prefix
+    )
+    return render_template(
+        "suppliers.html",
+        suppliers=suppliers,
+        purchases=purchases,
+        medicines=medicines,
+        currency="EGP",
+        add_supplier_url=url_for("suppliers.add"),
+        purchase_url=url_for("suppliers.purchase"),
+        kpis={
+            "active_suppliers": sum(1 for s in suppliers if s.get("is_active")),
+            "pending": sum(1 for p in purchases if not p.get("arrived")),
+            "received": sum(1 for p in purchases if p.get("arrived")),
+            "spend_month": spend_month,
+        },
+    )
 
 
 @supplier_bp.post("/add")
