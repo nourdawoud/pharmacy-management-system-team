@@ -14,7 +14,7 @@
 | Inventory and expiry views | Browser check passed | [Issue #27](https://github.com/nourdawoud/pharmacy-management-system-team/issues/27) |
 | Sales, receipt, and stock deduction | Browser check passed | [Issue #27](https://github.com/nourdawoud/pharmacy-management-system-team/issues/27) |
 | Supplier and purchase workflow | Owner reports functional; final pending/arrived behavior should be confirmed in the demo | [Issue #27](https://github.com/nourdawoud/pharmacy-management-system-team/issues/27) |
-| Automated tests | Previously reported green: 103 tests and 42 subtests | Re-run on the final main commit before release |
+| Automated tests | <span style="color:green">Passed</span> on the merged main commit — GitHub Actions run #40 | [Workflow run](https://github.com/nourdawoud/pharmacy-management-system-team/actions/runs/50827452086) |
 | Documentation | Delegated to Claude | Previous draft PR [#23](https://github.com/nourdawoud/pharmacy-management-system-team/pull/23) was closed without merging |
 | Payment success pop-up | Open UI polish item | [Issue #32](https://github.com/nourdawoud/pharmacy-management-system-team/issues/32) |
 | GitHub Projects board | Not created yet | Create a real Projects board and add the open issues; this repository dashboard is a status page, not a Projects V2 board |
