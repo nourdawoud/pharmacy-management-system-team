@@ -145,7 +145,7 @@ class SupplierPurchaseManager:
             )
 
             if arrived:
-                adjust_quantity(medicine_id, quantity, conn=conn)
+                adjust_quantity(medicine_id, quantity, conn=conn, allow_inactive=True)
 
             conn.commit()
             purchase_id = cursor.lastrowid
@@ -183,7 +183,7 @@ class SupplierPurchaseManager:
                 raise ValueError(f"Purchase ID {purchase_id} not found.")
 
             if purchase["stock_updated"] == 0:
-                adjust_quantity(purchase["medicine_id"], purchase["quantity"], conn=conn)
+                adjust_quantity(purchase["medicine_id"], purchase["quantity"], conn=conn, allow_inactive=True)
                 conn.execute(
                     """
                     UPDATE purchases

@@ -367,13 +367,15 @@ def _set_active(medicine_id, active):
 # Stock (shared with purchases and sales)
 # ---------------------------------------------------------------------------
 
-def adjust_quantity(medicine_id, delta, conn=None):
+def adjust_quantity(medicine_id, delta, conn=None, allow_inactive=False):
     """
     Add (delta > 0) or remove (delta < 0) stock and return the new quantity.
 
     Purchases call it with a positive number, sales with a negative one.
     Pass `conn` to run inside the caller's transaction, so recording a sale
     and reducing stock succeed or fail together. The caller then commits.
+    Purchases may set allow_inactive=True to receive an already-ordered
+    delivery after its medicine has been deactivated; the item remains inactive.
     """
     if isinstance(delta, bool) or not isinstance(delta, int) or delta == 0:
         raise ValueError("delta must be a non-zero integer")
@@ -382,10 +384,10 @@ def adjust_quantity(medicine_id, delta, conn=None):
     if own_conn:
         conn = get_connection()
     try:
-        row = conn.execute(
-            "SELECT quantity FROM medicines WHERE id = ? AND is_active = 1",
-            (medicine_id,),
-        ).fetchone()
+        query = "SELECT quantity FROM medicines WHERE id = ?"
+        if not allow_inactive:
+            query += " AND is_active = 1"
+        row = conn.execute(query, (medicine_id,)).fetchone()
         if row is None:
             raise MedicineNotFoundError(f"Medicine {medicine_id} not found")
 
