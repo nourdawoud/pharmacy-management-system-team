@@ -50,7 +50,6 @@
     var tr = b.closest('tr'), s = tr._sale || parse(tr.getAttribute('data-sale'));
     if (s) showInvoice(s, b.getAttribute('data-action') === 'print');
   });
-  var last = $('last-sale'); if (last) { var ls = parse(last.textContent); if (ls) showInvoice(ls); }
 
   /* ---------- POS ---------- */
   var pos = $('pos'); if (!pos) return;
@@ -190,7 +189,7 @@
     var rv = $('kpi-revenue-value'); rv.lastChild.textContent = money(stats.rev); rv.setAttribute('data-raw', stats.rev);
     setText('kpi-transactions-value', stats.tx); $('kpi-transactions-value').setAttribute('data-raw', stats.tx);
     $('kpi-avg-value').lastChild.textContent = money(stats.rev / stats.tx);
-    addRow(sale); cart = []; form.reset(); render(); toast('Sale ' + sale.invoice + ' completed'); showInvoice(sale);
+    addRow(sale); cart = []; form.reset(); render(); toast('Sale ' + sale.invoice + ' completed');
   }
   form.addEventListener('submit', function (e) {
     if (!cart.length) { e.preventDefault(); return; }

@@ -4,6 +4,7 @@ from app.auth import login_required
 from app.db import get_connection
 from app.medicines import InsufficientStockError, MedicineNotFoundError
 from app.sales import InvalidSaleError, SaleNotFoundError, create_sale, format_receipt, get_receipt
+from app.time_utils import pharmacy_today, local_day_utc_bounds
 
 sales_bp = Blueprint("sales", __name__, url_prefix="/sales")
 
@@ -27,9 +28,11 @@ def sales_page():
                LEFT JOIN sale_items si ON si.sale_id = s.id
                GROUP BY s.id ORDER BY datetime(s.sale_date) DESC, s.id DESC LIMIT 50"""
         ).fetchall()
+        today_start, today_end = local_day_utc_bounds(pharmacy_today())
         today = conn.execute(
             """SELECT COUNT(*) AS transactions, COALESCE(SUM(total), 0) AS revenue
-               FROM sales WHERE date(sale_date) = date('now','localtime')"""
+               FROM sales WHERE sale_date >= ? AND sale_date < ?""",
+            (today_start, today_end),
         ).fetchone()
         recent_sales = []
         for row in rows:
