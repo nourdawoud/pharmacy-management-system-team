@@ -73,3 +73,20 @@ class SalesIntegrationTests(DatabaseTestCase):
     def test_missing_receipt_returns_not_found(self):
         with self.assertRaises(SaleNotFoundError):
             get_receipt(999999)
+
+    def test_checkout_receipt_is_not_opened_automatically(self):
+        from pathlib import Path
+
+        sales_script = (
+            Path(__file__).resolve().parents[1] / "static" / "js" / "sales.js"
+        ).read_text(encoding="utf-8")
+
+        # A successful checkout should show its confirmation toast only.
+        self.assertNotIn("showInvoice(sale)", sales_script)
+        self.assertNotIn("showInvoice(ls)", sales_script)
+
+        # Users must still be able to open or print receipts manually.
+        self.assertIn(
+            "showInvoice(s, b.getAttribute('data-action') === 'print')",
+            sales_script,
+        )
