@@ -2,6 +2,7 @@ import getpass
 import os
 from datetime import date, timedelta
 from functools import wraps
+import sqlite3
 
 import click
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
@@ -21,12 +22,31 @@ def login_required(view):
 
     return wrapped
 
+ALLOWED_ROLES = ("user", "admin")
+
+
+def roles_required(*roles):
+    def decorator(view):
+        @wraps(view)
+        @login_required
+        def wrapped(*args, **kwargs):
+            if session.get("role") not in roles:
+                flash("You do not have permission to access this page.", "danger")
+                return redirect(url_for("auth.dashboard"))
+            return view(*args, **kwargs)
+
+        return wrapped
+
+    return decorator
+
 
 def create_admin_user(username: str, password: str, role: str = "admin") -> None:
     """Create or update an initial admin account without hardcoding credentials."""
     username = (username or "").strip()
     if not username or not password:
         raise ValueError("Username and password must not be empty.")
+    if role not in ALLOWED_ROLES:
+        raise ValueError(f"Invalid role '{role}'. Must be 'user' or 'admin'.")
 
     conn = get_connection()
     try:
@@ -60,6 +80,9 @@ def create_admin_command():
 
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
+    if "user_id" in session:
+        return redirect(url_for("auth.dashboard"))
+    
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
@@ -89,6 +112,59 @@ def logout():
     session.clear()
     flash("Logged out successfully.", "info")
     return redirect(url_for("auth.login"))
+
+@auth_bp.route("/register", methods=["GET", "POST"])
+def register():
+    if "user_id" in session:
+        return redirect(url_for("auth.dashboard"))
+
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        confirm_password = request.form.get("confirm_password", "")
+
+        if len(username) < 3:
+            flash("Username must be at least 3 characters.", "warning")
+            return render_template("register.html")
+        if len(password) < 8:
+            flash("Password must be at least 8 characters.", "warning")
+            return render_template("register.html")
+        if password != confirm_password:
+            flash("Passwords do not match.", "warning")
+            return render_template("register.html")
+
+        conn = get_connection()
+        try:
+            existing = conn.execute(
+                "SELECT id FROM users WHERE LOWER(username) = LOWER(?)",
+                (username,),
+            ).fetchone()
+            if existing:
+                flash("Username already exists.", "danger")
+                return render_template("register.html")
+
+            password_hash = generate_password_hash(password)
+            cur = conn.execute(
+                "INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)",
+                (username, password_hash, "user"),
+            )
+            conn.commit()
+            user_id = cur.lastrowid
+        except sqlite3.IntegrityError:
+            conn.rollback()
+            flash("Username already exists.", "danger")
+            return render_template("register.html")
+        finally:
+            conn.close()
+
+        session.clear()
+        session["user_id"] = user_id
+        session["username"] = username
+        session["role"] = "user"
+        flash("Account created.", "success")
+        return redirect(url_for("auth.dashboard"))
+
+    return render_template("register.html")
 
 
 @auth_bp.route("/")
