@@ -9,6 +9,7 @@ from flask import Blueprint, flash, redirect, render_template, request, session,
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.db import get_connection
+from app.time_utils import pharmacy_today, local_day_utc_bounds, utc_timestamp_bounds
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -170,7 +171,7 @@ def register():
 @auth_bp.route("/")
 @login_required
 def dashboard():
-    today = date.today()
+    today = pharmacy_today()
     today_str = today.isoformat()
     soon_str = (today + timedelta(days=30)).isoformat()
     week_start = today - timedelta(days=6)
@@ -181,20 +182,25 @@ def dashboard():
         total_medicines = conn.execute(
             "SELECT COUNT(*) FROM medicines WHERE is_active = 1"
         ).fetchone()[0]
+        today_start, today_end = local_day_utc_bounds(today)
         sales_today = conn.execute(
             "SELECT COUNT(*) AS count, COALESCE(SUM(total), 0) AS revenue "
-            "FROM sales WHERE date(sale_date) = ?", (today_str,)
+            "FROM sales WHERE sale_date >= ? AND sale_date < ?",
+            (today_start, today_end),
         ).fetchone()
-        yesterday = (today - timedelta(days=1)).isoformat()
+        yesterday = today - timedelta(days=1)
+        yesterday_start, yesterday_end = local_day_utc_bounds(yesterday)
         yesterday_sales = conn.execute(
-            "SELECT COALESCE(SUM(total), 0) FROM sales WHERE date(sale_date) = ?",
-            (yesterday,),
+            "SELECT COALESCE(SUM(total), 0) FROM sales "
+            "WHERE sale_date >= ? AND sale_date < ?",
+            (yesterday_start, yesterday_end),
         ).fetchone()[0]
+        week_start_utc, today_end_utc = utc_timestamp_bounds(week_start, today + timedelta(days=1))
         weekly_rows = conn.execute(
-            """SELECT date(sale_date) AS day, COALESCE(SUM(total), 0) AS revenue
-               FROM sales WHERE date(sale_date) BETWEEN ? AND ?
-               GROUP BY date(sale_date)""",
-            (week_start.isoformat(), today_str),
+            """SELECT date(sale_date, 'localtime') AS day, COALESCE(SUM(total), 0) AS revenue
+               FROM sales WHERE sale_date >= ? AND sale_date < ?
+               GROUP BY day""",
+            (week_start_utc, today_end_utc),
         ).fetchall()
         weekly = {r["day"]: float(r["revenue"]) for r in weekly_rows}
         sales_trend = [
@@ -219,15 +225,17 @@ def dashboard():
             item = dict(row)
             item["days_left"] = (date.fromisoformat(str(item["expiry_date"])[:10]) - today).days
             expiring_items.append(item)
+        month_start_date = today.replace(day=1)
+        month_start_utc, month_end_utc = utc_timestamp_bounds(month_start_date, today + timedelta(days=1))
         top_categories = conn.execute(
             """SELECT COALESCE(NULLIF(m.category, ''), 'Uncategorised') AS label,
                       SUM(si.quantity) AS value
                FROM sale_items si JOIN sales s ON s.id = si.sale_id
                JOIN medicines m ON m.id = si.medicine_id
-               WHERE date(s.sale_date) >= ?
+               WHERE s.sale_date >= ? AND s.sale_date < ?
                GROUP BY COALESCE(NULLIF(m.category, ''), 'Uncategorised')
                ORDER BY value DESC LIMIT 5""",
-            (month_start,),
+            (month_start_utc, month_end_utc),
         ).fetchall()
         recent_rows = conn.execute(
             """SELECT s.id, s.sale_date, s.total,
