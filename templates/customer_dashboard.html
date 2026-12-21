@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Customer Portal · PharmaSys</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link
+      href="{{ url_for('static', filename='css/premium-saas.css') }}"
+      rel="stylesheet"
+    />
+    <style>
+      body {
+        background: #f8f7fc;
+        min-height: 100vh;
+      }
+      .app-shell {
+        display: flex;
+        min-height: 100vh;
+      }
+      .sidebar {
+        width: 240px;
+        background: #fff;
+        border-right: 1px solid #ece8f6;
+        padding: 20px 16px;
+        flex-shrink: 0;
+      }
+      .brand-mark {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #6845c7, #a48aef);
+        display: grid;
+        place-items: center;
+        color: #fff;
+        font-weight: 700;
+      }
+      .sidebar .nav-link {
+        color: #4b465c;
+        border-radius: 10px;
+        padding: 10px 14px;
+        font-weight: 500;
+      }
+      .sidebar .nav-link.active,
+      .sidebar .nav-link:hover {
+        background: #f1ecff;
+        color: #6845c7;
+      }
+      .main-area {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+      }
+      .topbar {
+        background: #fff;
+        border-bottom: 1px solid #ece8f6;
+        padding: 14px 28px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .content {
+        padding: 28px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-shell">
+      <!-- Left Navigation -->
+      <aside class="sidebar d-flex flex-column">
+        <div class="d-flex align-items-center gap-2 mb-4 px-2">
+          <div class="brand-mark">✚</div>
+          <span class="fw-bold fs-5">PharmaSys</span>
+        </div>
+        <nav class="nav flex-column gap-1">
+          <a
+            class="nav-link {% if view == 'medicines' %}active{% endif %}"
+            href="{{ url_for('auth.dashboard', view='medicines') }}"
+          >
+            Medicines
+          </a>
+          <a
+            class="nav-link d-flex justify-content-between align-items-center {% if view == 'cart' %}active{% endif %}"
+            href="{{ url_for('auth.dashboard', view='cart') }}"
+          >
+            <span>Cart</span>
+            {% if cart_count > 0 %}
+            <span class="badge rounded-pill bg-primary">{{ cart_count }}</span>
+            {% endif %}
+          </a>
+          <a
+            class="nav-link {% if view == 'history' %}active{% endif %}"
+            href="{{ url_for('auth.dashboard', view='history') }}"
+          >
+            Order History
+          </a>
+        </nav>
+      </aside>
+
+      <!-- Main Column -->
+      <div class="main-area">
+        <!-- Top Header -->
+        <header class="topbar">
+          <div class="d-flex align-items-center gap-2">
+            <span class="text-muted small">Welcome,</span>
+            <span class="fw-semibold">{{ username }}</span>
+          </div>
+          <form method="post" action="{{ url_for('auth.logout') }}" class="m-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <button type="submit" class="btn btn-outline-secondary btn-sm">
+              Sign out
+            </button>
+          </form>
+        </header>
+
+        <!-- Page Content -->
+        <main class="content">
+          {% with messages = get_flashed_messages(with_categories=true) %} {%
+          for category, msg in messages %}
+          <div class="alert alert-{{ category }} py-2">{{ msg }}</div>
+          {% endfor %} {% endwith %} {% if view == 'medicines' %}
+          <h4 class="mb-3">Medicines</h4>
+          <form
+            method="get"
+            action="{{ url_for('auth.dashboard') }}"
+            class="row g-2 mb-3"
+          >
+            <input type="hidden" name="view" value="medicines" />
+            <div class="col-sm-8 col-md-6">
+              <input
+                type="search"
+                name="q"
+                value="{{ search_query or '' }}"
+                class="form-control"
+                placeholder="Search medicines by name or category..."
+              />
+            </div>
+            <div class="col-auto">
+              <button type="submit" class="btn btn-outline-primary">
+                Search
+              </button>
+              {% if search_query %}
+              <a
+                href="{{ url_for('auth.dashboard', view='medicines') }}"
+                class="btn btn-link"
+                >Clear</a
+              >
+              {% endif %}
+            </div>
+          </form>
+          <div class="row g-3">
+            {% for med in medicines %}
+            <div class="col-md-6 col-lg-4">
+              <div class="card h-100 shadow-sm border-0">
+                <div class="card-body d-flex flex-column">
+                  <div class="text-muted small text-uppercase mb-1">
+                    {{ med['category'] or 'General' }}
+                  </div>
+                  <h6 class="card-title mb-2">{{ med['name'] }}</h6>
+                  <div class="fw-bold fs-5 mb-3">
+                    {{ "%.2f"|format(med['price']) }} EGP
+                  </div>
+                  <div class="mt-auto">
+                    {% if med['quantity'] > 0 %}
+                    <form
+                      method="post"
+                      action="{{ url_for('auth.cart_add', medicine_id=med['id']) }}"
+                    >
+                      <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="{{ csrf_token() }}"
+                      />
+                      <button
+                        type="submit"
+                        class="btn btn-primary w-100 btn-sm"
+                      >
+                        Add to Cart
+                      </button>
+                    </form>
+                    {% else %}
+                    <button class="btn btn-light w-100 btn-sm" disabled>
+                      Out of Stock
+                    </button>
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+            </div>
+            {% else %}
+            <p class="text-muted">No medicines are currently available.</p>
+            {% endfor %}
+          </div>
+
+          {% elif view == 'cart' %}
+          <h4 class="mb-3">Your Cart</h4>
+          {% if cart_items %}
+          <div class="card shadow-sm border-0">
+            <div class="table-responsive">
+              <table class="table align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>Medicine</th>
+                    <th>Price</th>
+                    <th>Qty</th>
+                    <th>Subtotal</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for item in cart_items %}
+                  <tr>
+                    <td class="fw-semibold">{{ item['name'] }}</td>
+                    <td>{{ "%.2f"|format(item['price']) }} EGP</td>
+
+                    <td>
+                      <div class="d-inline-flex align-items-center gap-1">
+                        <form
+                          method="post"
+                          action="{{ url_for('auth.cart_qty', medicine_id=item['id']) }}"
+                          class="m-0"
+                        >
+                          <input
+                            type="hidden"
+                            name="csrf_token"
+                            value="{{ csrf_token() }}"
+                          />
+                          <input type="hidden" name="action" value="dec" />
+                          <button
+                            type="submit"
+                            class="btn btn-outline-secondary btn-sm px-2"
+                          >
+                            -
+                          </button>
+                        </form>
+                        <span class="px-2 fw-semibold">{{ item['qty'] }}</span>
+                        <form
+                          method="post"
+                          action="{{ url_for('auth.cart_qty', medicine_id=item['id']) }}"
+                          class="m-0"
+                        >
+                          <input
+                            type="hidden"
+                            name="csrf_token"
+                            value="{{ csrf_token() }}"
+                          />
+                          <input type="hidden" name="action" value="inc" />
+                          <button
+                            type="submit"
+                            class="btn btn-outline-secondary btn-sm px-2"
+                          >
+                            +
+                          </button>
+                        </form>
+                      </div>
+                    </td>
+                    <td>{{ "%.2f"|format(item['line_total']) }} EGP</td>
+                    <td class="text-end">
+                      <form
+                        method="post"
+                        action="{{ url_for('auth.cart_remove', medicine_id=item['id']) }}"
+                      >
+                        <input
+                          type="hidden"
+                          name="csrf_token"
+                          value="{{ csrf_token() }}"
+                        />
+                        <button
+                          type="submit"
+                          class="btn btn-outline-danger btn-sm"
+                        >
+                          Remove
+                        </button>
+                      </form>
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            <div
+              class="card-footer bg-white d-flex justify-content-between align-items-center py-3"
+            >
+              <div class="fs-5 fw-bold">
+                Total: {{ "%.2f"|format(cart_total) }} EGP
+              </div>
+              <form method="post" action="{{ url_for('auth.cart_checkout') }}">
+                <input
+                  type="hidden"
+                  name="csrf_token"
+                  value="{{ csrf_token() }}"
+                />
+                <button type="submit" class="btn btn-success">
+                  Place Order
+                </button>
+              </form>
+            </div>
+          </div>
+          {% else %}
+          <div class="alert alert-light border">
+            Your cart is empty.
+            <a href="{{ url_for('auth.dashboard', view='medicines') }}"
+              >Browse medicines</a
+            >.
+          </div>
+          {% endif %} {% elif view == 'history' %}
+          <h4 class="mb-3">Order History</h4>
+          {% if orders %}
+          <div class="card shadow-sm border-0">
+            <div class="table-responsive">
+              <table class="table align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>Invoice</th>
+                    <th>Date</th>
+                    <th>Items</th>
+                    <th>Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for o in orders %}
+                  <tr>
+                    <td class="fw-semibold">
+                      INV-{{ "%05d"|format(o['id']) }}
+                    </td>
+                    <td>{{ o['sale_date'] }}</td>
+                    <td>{{ o['items'] }}</td>
+                    <td>{{ "%.2f"|format(o['total']) }} EGP</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          {% else %}
+          <div class="alert alert-light border">
+            You haven't placed any orders yet.
+            <a href="{{ url_for('auth.dashboard', view='medicines') }}"
+              >Shop medicines</a
+            >.
+          </div>
+          {% endif %} {% endif %}
+        </main>
+      </div>
+    </div>
+  </body>
+</html>
