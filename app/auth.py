@@ -1,6 +1,6 @@
 import getpass
 import os
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from functools import wraps
 import sqlite3
 
@@ -9,7 +9,7 @@ from flask import Blueprint, flash, redirect, render_template, request, session,
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.db import get_connection
-from app.time_utils import pharmacy_today, local_day_utc_bounds, utc_timestamp_bounds
+from app.time_utils import PHARMACY_TIMEZONE, pharmacy_today, local_day_utc_bounds, utc_timestamp_bounds
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -197,12 +197,15 @@ def dashboard():
         ).fetchone()[0]
         week_start_utc, today_end_utc = utc_timestamp_bounds(week_start, today + timedelta(days=1))
         weekly_rows = conn.execute(
-            """SELECT date(sale_date, 'localtime') AS day, COALESCE(SUM(total), 0) AS revenue
-               FROM sales WHERE sale_date >= ? AND sale_date < ?
-               GROUP BY day""",
+            """SELECT sale_date, total FROM sales
+               WHERE sale_date >= ? AND sale_date < ?""",
             (week_start_utc, today_end_utc),
         ).fetchall()
-        weekly = {r["day"]: float(r["revenue"]) for r in weekly_rows}
+        weekly = {}
+        for row in weekly_rows:
+            timestamp = datetime.strptime(row["sale_date"], "%Y-%m-%d %H:%M:%S")
+            local_day = timestamp.replace(tzinfo=timezone.utc).astimezone(PHARMACY_TIMEZONE).date().isoformat()
+            weekly[local_day] = weekly.get(local_day, 0.0) + float(row["total"])
         sales_trend = [
             {"label": (week_start + timedelta(days=i)).strftime("%a"),
              "value": weekly.get((week_start + timedelta(days=i)).isoformat(), 0.0)}
