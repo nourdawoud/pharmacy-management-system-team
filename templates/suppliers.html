@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% set active_nav = 'procurement' %}
+{% block title %}Suppliers & Purchases{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/procurement.css') }}">{% endblock %}
+{% block content %}
+{% set cur = currency|default('EGP') %}
+{% set k = kpis|default({}) %}
+<div class="page-head"><div><h1 id="page-title" data-testid="page-title">Suppliers &amp; Purchases</h1><p>Manage suppliers, record deliveries and keep stock movements traceable.</p></div></div>
+<section class="grid-kpi" aria-label="Procurement summary" data-testid="kpi-grid">
+  <article class="card kpi" data-testid="kpi-active-suppliers"><p class="kpi__label">Active suppliers</p><p class="kpi__value">{{ k.active_suppliers|default(0) }}</p></article>
+  <article class="card kpi" data-testid="kpi-pending-purchases"><p class="kpi__label">Pending deliveries</p><p class="kpi__value">{{ k.pending|default(0) }}</p></article>
+  <article class="card kpi" data-testid="kpi-received-purchases"><p class="kpi__label">Received purchases</p><p class="kpi__value">{{ k.received|default(0) }}</p></article>
+  <article class="card kpi" data-testid="kpi-month-spend"><p class="kpi__label">Spend this month</p><p class="kpi__value">{{ cur }} {{ '{:,.2f}'.format(k.spend_month|default(0)|float) }}</p></article>
+</section>
+<section class="card section-gap" data-testid="supplier-management">
+  <div class="card__head"><div><h2>Suppliers</h2><p>Registered suppliers and contact details</p></div></div>
+  <div class="card__body">
+    <form method="post" action="{{ add_supplier_url }}" class="proc-form" data-testid="add-supplier-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="fld"><span>Supplier name</span><input class="in" name="name" required maxlength="200"></label>
+      <label class="fld"><span>Phone</span><input class="in" name="phone" type="tel"></label>
+      <label class="fld"><span>Email</span><input class="in" name="email" type="email"></label>
+      <label class="fld"><span>Address</span><input class="in" name="address"></label>
+      <button class="btn btn--primary" type="submit">Add supplier</button>
+    </form>
+    {% if suppliers %}
+    <div class="sup-grid" data-testid="suppliers-grid">
+      {% for s in suppliers %}
+      <article class="sup" data-testid="supplier-{{ s.id }}">
+        <div class="sup__top"><span class="sup__av">{{ s.name[:1]|upper }}</span><div><p class="sup__name">{{ s.name }}</p><p class="sup__sub">{{ s.email or 'No email on file' }}</p></div>
+        <span class="badge badge--{{ 'success' if s.is_active else 'neutral' }}">{{ 'Active' if s.is_active else 'Inactive' }}</span></div>
+        <dl class="sup__facts"><div><dt>Phone</dt><dd>{{ s.phone or '—' }}</dd></div><div><dt>Address</dt><dd>{{ s.address or '—' }}</dd></div></dl>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}<div class="empty" data-testid="suppliers-empty"><strong>No suppliers yet</strong><span>Add a supplier above before recording a purchase.</span></div>{% endif %}
+  </div>
+</section>
+<section class="card section-gap" data-testid="record-purchase">
+  <div class="card__head"><div><h2>Record a purchase</h2><p>Each purchase records one medicine line. Stock changes only when marked as arrived.</p></div></div>
+  <div class="card__body">
+    <form method="post" action="{{ purchase_url }}" class="proc-form" data-testid="purchase-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="fld"><span>Supplier</span><select class="in" name="supplier_id" required>{% for s in suppliers if s.is_active %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></label>
+      <label class="fld"><span>Medicine</span><select class="in" name="medicine_id" required>{% for m in medicines %}<option value="{{ m.id }}">{{ m.name }} ({{ m.quantity }} in stock)</option>{% endfor %}</select></label>
+      <label class="fld"><span>Quantity</span><input class="in" name="quantity" type="number" min="1" step="1" required></label>
+      <label class="fld"><span>Unit cost ({{ cur }})</span><input class="in" name="unit_price" type="number" min="0" step="0.01" required></label>
+      <label class="fld"><span>Delivery status</span><select class="in" name="arrived"><option value="0">Pending delivery</option><option value="1">Already arrived</option></select></label>
+      <button class="btn btn--primary" type="submit" {% if not suppliers or not medicines %}disabled{% endif %}>Save purchase</button>
+    </form>
+  </div>
+</section>
+<section class="card section-gap" data-testid="purchase-history">
+  <div class="card__head"><div><h2>Purchase history</h2><p>Actual recorded purchases and stock receipt status</p></div></div>
+  <div class="card__body card__body--flush table-wrap table-wrap--stack">
+    <table class="table table--stack" id="purchase-history-table" data-testid="purchase-history-table">
+      <thead><tr><th>Purchase</th><th>Supplier</th><th>Medicine</th><th>Date</th><th>Quantity</th><th>Unit cost ({{ cur }})</th><th>Total ({{ cur }})</th><th>Status / action</th></tr></thead>
+      <tbody>
+      {% for p in purchases %}
+      <tr data-testid="purchase-row-{{ p.id }}">
+        <td data-label="Purchase">PUR-{{ '%05d'|format(p.id) }}</td><td data-label="Supplier">{{ p.supplier_name }}</td><td data-label="Medicine">{{ p.medicine_name }}</td>
+        <td data-label="Date">{{ p.purchased_at }}</td><td data-label="Quantity">{{ p.quantity }}</td>
+        <td data-label="Unit cost ({{ cur }})">{{ '{:,.2f}'.format(p.unit_price|float) }}</td><td data-label="Total ({{ cur }})">{{ '{:,.2f}'.format(p.total_cost|float) }}</td>
+        <td data-label="Status / action">
+          {% if p.arrived %}<span class="badge badge--success">Received</span>
+          {% else %}<form method="post" action="{{ url_for('suppliers.mark_arrived', purchase_id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn--ghost btn--sm" type="submit">Mark arrived</button></form>{% endif %}
+        </td>
+      </tr>
+      {% else %}<tr class="table__empty"><td colspan="8">No purchases recorded yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/procurement.js') }}" defer></script>{% endblock %}
