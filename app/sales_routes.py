@@ -625,7 +625,8 @@ def sales_customer_report():
                       COUNT(*) AS transactions, ROUND(SUM(s.total), 2) AS total_spent,
                       MAX(s.sale_date) AS last_visit
                FROM sales s JOIN sale_details sd ON sd.sale_id=s.id"""
-            + where + " AND (COALESCE(sd.customer_phone, '') <> '' "
+            + (where + " AND " if where else " WHERE ")
+              + "(COALESCE(sd.customer_phone, '') <> '' "
               "OR COALESCE(sd.customer_name, '') <> '')"
               " GROUP BY sd.customer_name, sd.customer_phone"
               " ORDER BY total_spent DESC LIMIT 100",
