@@ -32,6 +32,12 @@
   </div>
 </div>
 
+<nav class="subnav" aria-label="Sales sections">
+  <a class="pill" href="#sale" data-view="sale">New sale</a>
+  <a class="pill" href="#reports/overview" data-view="reports">Reports</a>
+</nav>
+
+<div id="view-sale">
 <section class="mini-strip" aria-label="Today at a glance" data-testid="kpi-grid">
   <article class="card mini" data-testid="kpi-revenue">
     <span class="kpi__chip kpi__chip--blue"><svg class="i" aria-hidden="true"><use href="#i-trend"/></svg></span>
@@ -195,6 +201,23 @@
   </div>
 </section>
 
+</div>{# /view-sale #}
+
+<div id="view-reports" hidden>
+  <nav class="pills" id="report-menu" aria-label="Reports"></nav>
+  <section class="card">
+    <div class="card__head"><h2 id="report-title">Overview</h2></div>
+    <form class="rep-filter" id="report-filter">
+      <label>From<input class="pos-input" type="date" name="start_date"></label>
+      <label>To<input class="pos-input" type="date" name="end_date"></label>
+      <button class="btn btn--primary" type="submit">Apply dates</button>
+      <a class="btn btn--ghost" id="csv-sales">Export sales CSV</a>
+      <a class="btn btn--ghost" id="csv-items">Export items CSV</a>
+    </form>
+    <div id="report-out" aria-live="polite"></div>
+  </section>
+</div>
+
 <dialog class="invoice-dialog" id="invoice-dialog" data-testid="invoice-dialog" aria-labelledby="inv-title">
   <div class="invoice" id="invoice-sheet">
     <div class="invoice__brand">
@@ -231,4 +254,5 @@
 </div>
 {% endblock %}
 
-{% block scripts %}<script src="{{ url_for('static', filename='js/sales.js') }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/sales.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/sales-reports.js') }}" defer></script>{% endblock %}
