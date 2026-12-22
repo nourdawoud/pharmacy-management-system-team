@@ -210,3 +210,30 @@ class SalesIntegrationTests(DatabaseTestCase):
                 tax_rate=101,
             )
         self.assertEqual(self.stock(), 10)
+
+
+    def test_checkout_rejects_non_numeric_quantity_without_creating_sale(self):
+        self.login()
+        response = self.client.post("/sales/checkout", data={
+            "medicine_id": str(self.medicine_id),
+            "quantity": "two",
+        }, follow_redirects=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.stock(), 10)
+        conn = db.get_connection()
+        try:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM sales").fetchone()[0], 0)
+        finally:
+            conn.close()
+
+    def test_receipt_preserves_customer_and_payment_details(self):
+        sale_id = create_sale(
+            [{"medicine_id": self.medicine_id, "quantity": 1}],
+            customer_name="  Test Customer  ",
+            customer_phone="  01012345678 ",
+            payment_method="card",
+        )
+        receipt = get_receipt(sale_id)
+        self.assertEqual(receipt["customer_name"], "Test Customer")
+        self.assertEqual(receipt["customer_phone"], "01012345678")
+        self.assertEqual(receipt["payment_method"], "card")
