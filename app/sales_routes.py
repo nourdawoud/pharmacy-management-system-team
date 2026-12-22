@@ -115,3 +115,248 @@ def receipt(sale_id):
     if request.args.get("format") == "text":
         return Response(format_receipt(data), mimetype="text/plain")
     return render_template("receipt.html", receipt=data)
+
+
+def _parse_report_dates():
+    """Validate an optional inclusive date range for sales reports."""
+    from datetime import date, timedelta
+
+    start = request.args.get("start_date", "").strip()
+    end = request.args.get("end_date", "").strip()
+    try:
+        start_day = date.fromisoformat(start) if start else None
+        end_day = date.fromisoformat(end) if end else None
+    except ValueError:
+        return None, None, "Dates must use YYYY-MM-DD format."
+    if start_day and end_day and start_day > end_day:
+        return None, None, "Start date cannot be after end date."
+    # sale_date is stored as SQLite UTC timestamps; use a half-open range.
+    start_bound = f"{start_day.isoformat()} 00:00:00" if start_day else None
+    end_bound = (
+        f"{(end_day + timedelta(days=1)).isoformat()} 00:00:00"
+        if end_day else None
+    )
+    return start_bound, end_bound, None
+
+
+def _filtered_sales(where_extra="", extra_params=()):
+    """Return parameterized sale filters shared by history and CSV export."""
+    clauses = []
+    params = []
+    start, end, error = _parse_report_dates()
+    if error:
+        raise ValueError(error)
+    if start:
+        clauses.append("s.sale_date >= ?")
+        params.append(start)
+    if end:
+        clauses.append("s.sale_date < ?")
+        params.append(end)
+    payment = request.args.get("payment_method", "").strip().lower()
+    if payment:
+        if payment not in ("cash", "card", "wallet", "insurance"):
+            raise ValueError("Invalid payment method.")
+        clauses.append("sd.payment_method = ?")
+        params.append(payment)
+    query = request.args.get("q", "").strip()
+    if query:
+        clauses.append(
+            "(CAST(s.id AS TEXT) LIKE ? OR COALESCE(sd.customer_name, '') LIKE ? "
+            "OR COALESCE(sd.customer_phone, '') LIKE ?)"
+        )
+        pattern = f"%{query}%"
+        params.extend([pattern, pattern, pattern])
+    if where_extra:
+        clauses.append(where_extra)
+        params.extend(extra_params)
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    return where, params
+
+
+@sales_bp.get("/history")
+@login_required
+def sales_history():
+    """Search and paginate invoices by number, customer, phone, date, and payment."""
+    try:
+        where, params = _filtered_sales()
+        page = max(1, int(request.args.get("page", "1")))
+        per_page = min(100, max(1, int(request.args.get("per_page", "20"))))
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    conn = get_connection()
+    try:
+        total = conn.execute(
+            "SELECT COUNT(*) FROM sales s LEFT JOIN sale_details sd ON sd.sale_id=s.id" + where,
+            params,
+        ).fetchone()[0]
+        rows = conn.execute(
+            """SELECT s.id, s.sale_date, s.total, sd.customer_name,
+                      sd.customer_phone, sd.payment_method
+               FROM sales s LEFT JOIN sale_details sd ON sd.sale_id=s.id"""
+            + where + " ORDER BY datetime(s.sale_date) DESC, s.id DESC LIMIT ? OFFSET ?",
+            params + [per_page, (page - 1) * per_page],
+        ).fetchall()
+        return jsonify(
+            sales=[{
+                "id": row["id"], "invoice": f"INV-{row['id']:05d}",
+                "date": row["sale_date"], "total": row["total"],
+                "customer": row["customer_name"] or "Walk-in",
+                "phone": row["customer_phone"] or "",
+                "payment_method": row["payment_method"] or "cash",
+            } for row in rows],
+            page=page, per_page=per_page, total=total,
+            pages=(total + per_page - 1) // per_page,
+        )
+    finally:
+        conn.close()
+
+
+@sales_bp.get("/export.csv")
+@login_required
+def export_sales_csv():
+    """Export filtered sales history for reconciliation and bookkeeping."""
+    import csv
+    from io import StringIO
+
+    try:
+        where, params = _filtered_sales()
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            """SELECT s.id, s.sale_date, sd.customer_name, sd.customer_phone,
+                      sd.payment_method, sd.subtotal, sd.discount_amount,
+                      sd.tax_amount, s.total
+               FROM sales s LEFT JOIN sale_details sd ON sd.sale_id=s.id"""
+            + where + " ORDER BY datetime(s.sale_date) DESC, s.id DESC",
+            params,
+        ).fetchall()
+    finally:
+        conn.close()
+    output = StringIO()
+    writer = csv.writer(output)
+    writer.writerow([
+        "Invoice", "Date", "Customer", "Phone", "Payment method",
+        "Subtotal", "Discount", "Tax", "Total",
+    ])
+    for row in rows:
+        writer.writerow([
+            f"INV-{row['id']:05d}", row["sale_date"],
+            row["customer_name"] or "Walk-in", row["customer_phone"] or "",
+            row["payment_method"] or "cash", row["subtotal"] or row["total"],
+            row["discount_amount"] or 0, row["tax_amount"] or 0, row["total"],
+        ])
+    return Response(
+        output.getvalue(), mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=sales-report.csv"},
+    )
+
+
+@sales_bp.get("/reports/summary")
+@login_required
+def sales_summary_report():
+    """Return revenue, transaction count, average sale, discounts, and tax."""
+    try:
+        where, params = _filtered_sales()
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            """SELECT COUNT(*) AS transactions, COALESCE(SUM(s.total), 0) AS revenue,
+                      COALESCE(AVG(s.total), 0) AS average_sale,
+                      COALESCE(SUM(sd.discount_amount), 0) AS discounts,
+                      COALESCE(SUM(sd.tax_amount), 0) AS tax_collected
+               FROM sales s LEFT JOIN sale_details sd ON sd.sale_id=s.id"""
+            + where, params,
+        ).fetchone()
+        return jsonify({key: row[key] for key in row.keys()})
+    finally:
+        conn.close()
+
+
+@sales_bp.get("/reports/payment-methods")
+@login_required
+def sales_payment_report():
+    """Break down transaction count and revenue by payment method."""
+    try:
+        where, params = _filtered_sales()
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            """SELECT COALESCE(sd.payment_method, 'cash') AS payment_method,
+                      COUNT(*) AS transactions, COALESCE(SUM(s.total), 0) AS revenue
+               FROM sales s LEFT JOIN sale_details sd ON sd.sale_id=s.id"""
+            + where + " GROUP BY COALESCE(sd.payment_method, 'cash')"
+            + " ORDER BY revenue DESC",
+            params,
+        ).fetchall()
+        return jsonify(payment_methods=[dict(row) for row in rows])
+    finally:
+        conn.close()
+
+
+@sales_bp.get("/reports/top-products")
+@login_required
+def sales_top_products_report():
+    """Rank medicines by units sold and sales value for the selected period."""
+    start, end, error = _parse_report_dates()
+    if error:
+        return jsonify(error=error), 400
+    clauses = []
+    params = []
+    if start:
+        clauses.append("s.sale_date >= ?")
+        params.append(start)
+    if end:
+        clauses.append("s.sale_date < ?")
+        params.append(end)
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            """SELECT m.id AS medicine_id, m.name,
+                      SUM(si.quantity) AS units_sold,
+                      ROUND(SUM(si.line_total), 2) AS revenue
+               FROM sale_items si JOIN sales s ON s.id=si.sale_id
+               JOIN medicines m ON m.id=si.medicine_id"""
+            + where + " GROUP BY m.id, m.name"
+            + " ORDER BY units_sold DESC, revenue DESC LIMIT 20",
+            params,
+        ).fetchall()
+        return jsonify(products=[dict(row) for row in rows])
+    finally:
+        conn.close()
+
+
+@sales_bp.get("/customers/<phone>/history")
+@login_required
+def customer_sales_history(phone):
+    """Retrieve a customer's past invoices using their exact stored phone number."""
+    normalized = phone.strip()
+    if not normalized or len(normalized) > 40:
+        return jsonify(error="Provide a valid customer phone number."), 400
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            """SELECT s.id, s.sale_date, s.total, sd.payment_method
+               FROM sales s JOIN sale_details sd ON sd.sale_id=s.id
+               WHERE sd.customer_phone = ?
+               ORDER BY datetime(s.sale_date) DESC, s.id DESC""",
+            (normalized,),
+        ).fetchall()
+        return jsonify(
+            phone=normalized,
+            sales=[{
+                "id": row["id"], "invoice": f"INV-{row['id']:05d}",
+                "date": row["sale_date"], "total": row["total"],
+                "payment_method": row["payment_method"],
+            } for row in rows],
+            total_spent=round(sum(float(row["total"]) for row in rows), 2),
+            transactions=len(rows),
+        )
+    finally:
+        conn.close()
