@@ -191,7 +191,7 @@
               </div>
             </div>
             {% else %}
-            <p class="text-muted">No medicines are currently available.</p>
+            <p class="text-muted">{% if search_query %}No medicines match "{{ search_query }}".{% else %}No medicines are currently available.{% endif %}</p>
             {% endfor %}
           </div>
 

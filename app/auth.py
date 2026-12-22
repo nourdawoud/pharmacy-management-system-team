@@ -173,7 +173,10 @@ def register():
 @login_required
 def dashboard():
     if session.get("role") == "user":
-        return _customer_dashboard(view=request.args.get("view", "medicines"))
+        return _customer_dashboard(
+        view=request.args.get("view", "medicines"),
+        search_query=request.args.get("q", "").strip(),
+    )
     
     today = pharmacy_today()
     today_str = today.isoformat()
@@ -303,17 +306,24 @@ def dashboard():
         recent_sales=recent_sales,
     )
 
-def _customer_dashboard(view="medicines"):
+def _customer_dashboard(view="medicines", search_query=""):
     cart = session.get("cart", {})  # {medicine_id_str: quantity}
     cart_count = sum(cart.values())
     conn = get_connection()
     try:
-        medicines = conn.execute(
-            """SELECT id, name, category, price, quantity
-               FROM medicines
-               WHERE is_active = 1
-               ORDER BY name ASC"""
-        ).fetchall()
+        sql = """SELECT id, name, category, price, quantity
+        FROM medicines
+        WHERE is_active = 1"""
+        params = []
+        if search_query:
+            escaped = (search_query.replace("\\", "\\\\")
+               .replace("%", "\\%").replace("_", "\\_"))
+            like = f"%{escaped}%"
+            sql += """ AND (name LIKE ? ESCAPE '\\' OR category LIKE ? ESCAPE '\\'
+            OR generic_name LIKE ? ESCAPE '\\')"""
+            params = [like, like, like]
+
+        medicines = conn.execute(sql + " ORDER BY name ASC", params).fetchall()
 
         cart_items = []
         cart_total = 0.0
@@ -355,6 +365,7 @@ def _customer_dashboard(view="medicines"):
         username=session.get("username"),
         view=view if view in ("medicines", "cart", "history") else "medicines",
         medicines=medicines,
+        search_query=search_query,
         cart_items=cart_items,
         cart_total=cart_total,
         cart_count=cart_count,
