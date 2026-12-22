@@ -407,3 +407,318 @@ def list_returns(sale_id):
     except SaleNotFoundError as exc:
         return jsonify(error=str(exc)), 404
     return jsonify(sale_id=sale_id, returns=returns)
+
+
+@sales_bp.get("/<int:sale_id>/details.json")
+@login_required
+def sale_details_json(sale_id):
+    """Return one complete invoice with its item and return details."""
+    from app.sales import get_sale_returns
+
+    try:
+        receipt_data = get_receipt(sale_id)
+        returns = get_sale_returns(sale_id)
+    except SaleNotFoundError as exc:
+        return jsonify(error=str(exc)), 404
+    receipt_data["returns"] = returns
+    receipt_data["invoice"] = f"INV-{sale_id:05d}"
+    return jsonify(receipt_data)
+
+
+@sales_bp.get("/export/items.csv")
+@login_required
+def export_sale_items_csv():
+    """Export item-level sales details for product-level reconciliation."""
+    import csv
+    from io import StringIO
+
+    start, end, error = _parse_report_dates()
+    if error:
+        return jsonify(error=error), 400
+    clauses, params = [], []
+    if start:
+        clauses.append("s.sale_date >= ?")
+        params.append(start)
+    if end:
+        clauses.append("s.sale_date < ?")
+        params.append(end)
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            """SELECT s.id, s.sale_date, m.name, m.category,
+                      si.quantity, si.unit_price, si.line_total
+               FROM sale_items si JOIN sales s ON s.id=si.sale_id
+               JOIN medicines m ON m.id=si.medicine_id"""
+            + where + " ORDER BY s.sale_date DESC, s.id DESC, si.id",
+            params,
+        ).fetchall()
+    finally:
+        conn.close()
+    output = StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["Invoice", "Date", "Medicine", "Category", "Quantity", "Unit price", "Line total"])
+    for row in rows:
+        writer.writerow([
+            f"INV-{row['id']:05d}", row["sale_date"], row["name"],
+            row["category"], row["quantity"], row["unit_price"], row["line_total"],
+        ])
+    return Response(
+        output.getvalue(), mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=sales-items.csv"},
+    )
+
+
+@sales_bp.get("/reports/categories")
+@login_required
+def sales_category_report():
+    """Compare category-level units sold and revenue."""
+    start, end, error = _parse_report_dates()
+    if error:
+        return jsonify(error=error), 400
+    clauses, params = [], []
+    if start:
+        clauses.append("s.sale_date >= ?")
+        params.append(start)
+    if end:
+        clauses.append("s.sale_date < ?")
+        params.append(end)
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            """SELECT COALESCE(m.category, 'Uncategorized') AS category,
+                      SUM(si.quantity) AS units_sold,
+                      ROUND(SUM(si.line_total), 2) AS gross_revenue,
+                      COUNT(DISTINCT s.id) AS transactions
+               FROM sale_items si JOIN sales s ON s.id=si.sale_id
+               JOIN medicines m ON m.id=si.medicine_id"""
+            + where + " GROUP BY COALESCE(m.category, 'Uncategorized')"
+            + " ORDER BY gross_revenue DESC",
+            params,
+        ).fetchall()
+        return jsonify(categories=[dict(row) for row in rows])
+    finally:
+        conn.close()
+
+
+@sales_bp.get("/reports/hourly")
+@login_required
+def sales_hourly_report():
+    """Show hourly transaction and revenue patterns for the selected dates."""
+    start, end, error = _parse_report_dates()
+    if error:
+        return jsonify(error=error), 400
+    clauses, params = [], []
+    if start:
+        clauses.append("s.sale_date >= ?")
+        params.append(start)
+    if end:
+        clauses.append("s.sale_date < ?")
+        params.append(end)
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            """SELECT strftime('%H', s.sale_date) AS hour_utc,
+                      COUNT(*) AS transactions, ROUND(SUM(s.total), 2) AS revenue
+               FROM sales s"""
+            + where + " GROUP BY strftime('%H', s.sale_date)"
+            + " ORDER BY hour_utc",
+            params,
+        ).fetchall()
+        return jsonify(hours=[dict(row) for row in rows], timezone="UTC")
+    finally:
+        conn.close()
+
+
+@sales_bp.get("/reports/cashiers")
+@login_required
+def sales_cashier_report():
+    """Summarize transaction count and revenue by staff member."""
+    try:
+        where, params = _filtered_sales()
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            """SELECT s.user_id, COALESCE(u.username, 'Unknown staff') AS cashier,
+                      COUNT(*) AS transactions, ROUND(SUM(s.total), 2) AS revenue,
+                      ROUND(AVG(s.total), 2) AS average_sale
+               FROM sales s LEFT JOIN users u ON u.id=s.user_id
+               LEFT JOIN sale_details sd ON sd.sale_id=s.id"""
+            + where + " GROUP BY s.user_id, u.username ORDER BY revenue DESC",
+            params,
+        ).fetchall()
+        return jsonify(cashiers=[dict(row) for row in rows])
+    finally:
+        conn.close()
+
+
+@sales_bp.get("/reports/discounts")
+@login_required
+def sales_discount_report():
+    """Summarize discounts granted and their share of pre-discount sales."""
+    try:
+        where, params = _filtered_sales()
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            """SELECT COUNT(*) AS transactions,
+                      COALESCE(SUM(sd.discount_amount), 0) AS total_discount,
+                      COALESCE(SUM(sd.subtotal), 0) AS gross_subtotal,
+                      COALESCE(AVG(sd.discount_amount), 0) AS average_discount,
+                      SUM(CASE WHEN COALESCE(sd.discount_amount, 0) > 0 THEN 1 ELSE 0 END)
+                          AS discounted_transactions
+               FROM sales s LEFT JOIN sale_details sd ON sd.sale_id=s.id"""
+            + where, params,
+        ).fetchone()
+        result = dict(row)
+        gross = float(result["gross_subtotal"] or 0)
+        result["discount_rate_percent"] = (
+            round(float(result["total_discount"] or 0) / gross * 100, 2) if gross else 0
+        )
+        return jsonify(result)
+    finally:
+        conn.close()
+
+
+@sales_bp.get("/reports/tax")
+@login_required
+def sales_tax_report():
+    """Summarize taxable sales and tax collected, grouped by configured rate."""
+    try:
+        where, params = _filtered_sales()
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            """SELECT COALESCE(sd.tax_rate, 0) AS tax_rate,
+                      COUNT(*) AS transactions,
+                      ROUND(SUM(COALESCE(sd.tax_amount, 0)), 2) AS tax_collected,
+                      ROUND(SUM(COALESCE(sd.subtotal, s.total)), 2) AS subtotal
+               FROM sales s LEFT JOIN sale_details sd ON sd.sale_id=s.id"""
+            + where + " GROUP BY COALESCE(sd.tax_rate, 0) ORDER BY tax_rate",
+            params,
+        ).fetchall()
+        return jsonify(rates=[dict(row) for row in rows])
+    finally:
+        conn.close()
+
+
+@sales_bp.get("/reports/customers")
+@login_required
+def sales_customer_report():
+    """Rank repeat customers by visits and total spend."""
+    try:
+        where, params = _filtered_sales()
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            """SELECT sd.customer_name, sd.customer_phone,
+                      COUNT(*) AS transactions, ROUND(SUM(s.total), 2) AS total_spent,
+                      MAX(s.sale_date) AS last_visit
+               FROM sales s JOIN sale_details sd ON sd.sale_id=s.id"""
+            + where + " AND (COALESCE(sd.customer_phone, '') <> '' "
+              "OR COALESCE(sd.customer_name, '') <> '')"
+              " GROUP BY sd.customer_name, sd.customer_phone"
+              " ORDER BY total_spent DESC LIMIT 100",
+            params,
+        ).fetchall()
+        return jsonify(customers=[dict(row) for row in rows])
+    finally:
+        conn.close()
+
+
+@sales_bp.get("/reports/daily")
+@login_required
+def sales_daily_report():
+    """Return daily totals for charting sales trends across a date range."""
+    start, end, error = _parse_report_dates()
+    if error:
+        return jsonify(error=error), 400
+    clauses, params = [], []
+    if start:
+        clauses.append("s.sale_date >= ?")
+        params.append(start)
+    if end:
+        clauses.append("s.sale_date < ?")
+        params.append(end)
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            """SELECT date(s.sale_date) AS sale_day,
+                      COUNT(*) AS transactions, ROUND(SUM(s.total), 2) AS revenue
+               FROM sales s"""
+            + where + " GROUP BY date(s.sale_date) ORDER BY sale_day",
+            params,
+        ).fetchall()
+        return jsonify(days=[dict(row) for row in rows], timezone="UTC")
+    finally:
+        conn.close()
+
+
+@sales_bp.get("/reports/returns")
+@login_required
+def sales_returns_report():
+    """Summarize returned quantities and reasons for sales operations review."""
+    start, end, error = _parse_report_dates()
+    if error:
+        return jsonify(error=error), 400
+    clauses, params = [], []
+    if start:
+        clauses.append("sr.created_at >= ?")
+        params.append(start)
+    if end:
+        clauses.append("sr.created_at < ?")
+        params.append(end)
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            """SELECT COUNT(*) AS return_records,
+                      COALESCE(SUM(sr.quantity), 0) AS units_returned
+               FROM sale_returns sr"""
+            + where, params,
+        ).fetchone()
+        reasons = conn.execute(
+            """SELECT sr.reason, COUNT(*) AS records, SUM(sr.quantity) AS units
+               FROM sale_returns sr"""
+            + where + " GROUP BY sr.reason ORDER BY records DESC LIMIT 20",
+            params,
+        ).fetchall()
+        return jsonify(summary=dict(row), reasons=[dict(item) for item in reasons])
+    finally:
+        conn.close()
+
+
+@sales_bp.get("/reports/overview")
+@login_required
+def sales_overview_report():
+    """Provide one compact overview payload for a sales analytics dashboard."""
+    try:
+        where, params = _filtered_sales()
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            """SELECT COUNT(*) AS transactions,
+                      ROUND(COALESCE(SUM(s.total), 0), 2) AS revenue,
+                      ROUND(COALESCE(AVG(s.total), 0), 2) AS average_sale,
+                      COALESCE(SUM(sd.discount_amount), 0) AS discounts,
+                      COALESCE(SUM(sd.tax_amount), 0) AS tax_collected,
+                      COUNT(DISTINCT s.user_id) AS active_cashiers
+               FROM sales s LEFT JOIN sale_details sd ON sd.sale_id=s.id"""
+            + where, params,
+        ).fetchone()
+        return jsonify(overview=dict(row))
+    finally:
+        conn.close()
