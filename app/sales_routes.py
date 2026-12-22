@@ -240,11 +240,20 @@ def export_sales_csv():
         "Invoice", "Date", "Customer", "Phone", "Payment method",
         "Subtotal", "Discount", "Tax", "Total",
     ])
+
+    def safe_cell(value):
+        # Spreadsheet applications may execute cells beginning with formula markers.
+        if isinstance(value, str) and value.startswith(("=", "+", "-", "@", "\t", "\r")):
+            return "'" + value
+        return value
+
     for row in rows:
         writer.writerow([
-            f"INV-{row['id']:05d}", row["sale_date"],
-            row["customer_name"] or "Walk-in", row["customer_phone"] or "",
-            row["payment_method"] or "cash", row["subtotal"] or row["total"],
+            f"INV-{row['id']:05d}", safe_cell(row["sale_date"]),
+            safe_cell(row["customer_name"] or "Walk-in"),
+            safe_cell(row["customer_phone"] or ""),
+            safe_cell(row["payment_method"] or "cash"),
+            row["subtotal"] if row["subtotal"] is not None else row["total"],
             row["discount_amount"] or 0, row["tax_amount"] or 0, row["total"],
         ])
     return Response(
