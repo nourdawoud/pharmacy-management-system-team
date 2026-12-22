@@ -237,3 +237,47 @@ class SalesIntegrationTests(DatabaseTestCase):
         self.assertEqual(receipt["customer_name"], "Test Customer")
         self.assertEqual(receipt["customer_phone"], "01012345678")
         self.assertEqual(receipt["payment_method"], "card")
+
+
+    def test_boolean_medicine_ids_and_quantities_are_rejected(self):
+        for item in (
+            {"medicine_id": True, "quantity": 1},
+            {"medicine_id": self.medicine_id, "quantity": True},
+        ):
+            with self.subTest(item=item):
+                with self.assertRaises(InvalidSaleError):
+                    create_sale([item])
+        self.assertEqual(self.stock(), 10)
+
+    def test_duplicate_medicine_lines_are_combined_in_receipt(self):
+        sale_id = create_sale([
+            {"medicine_id": self.medicine_id, "quantity": 2},
+            {"medicine_id": self.medicine_id, "quantity": 3},
+        ])
+        receipt = get_receipt(sale_id)
+        self.assertEqual(len(receipt["items"]), 1)
+        self.assertEqual(receipt["items"][0]["quantity"], 5)
+        self.assertEqual(self.stock(), 5)
+
+    def test_duplicate_lines_cannot_oversell_combined_stock(self):
+        with self.assertRaises(InsufficientStockError):
+            create_sale([
+                {"medicine_id": self.medicine_id, "quantity": 7},
+                {"medicine_id": self.medicine_id, "quantity": 4},
+            ])
+        self.assertEqual(self.stock(), 10)
+        conn = db.get_connection()
+        try:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM sales").fetchone()[0], 0)
+        finally:
+            conn.close()
+
+    def test_non_finite_and_negative_discounts_are_rejected(self):
+        for value in (-1, float("nan"), float("inf"), "not-a-number"):
+            with self.subTest(discount=value):
+                with self.assertRaises(InvalidSaleError):
+                    create_sale(
+                        [{"medicine_id": self.medicine_id, "quantity": 1}],
+                        discount_value=value,
+                    )
+        self.assertEqual(self.stock(), 10)
