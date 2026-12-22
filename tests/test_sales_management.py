@@ -123,3 +123,64 @@ class SalesManagementTests(DatabaseTestCase):
             with self.subTest(url=url):
                 response = self.client.get(url)
                 self.assertIn(response.status_code, (302, 401))
+
+
+    def test_return_restores_stock_and_records_reason(self):
+        conn = __import__("app.db", fromlist=["get_connection"]).get_connection()
+        try:
+            item_id = conn.execute(
+                "SELECT id FROM sale_items ORDER BY id LIMIT 1"
+            ).fetchone()["id"]
+        finally:
+            conn.close()
+        response = self.client.post("/sales/1/returns", data={
+            "sale_item_id": str(item_id), "quantity": "1",
+            "reason": "Customer returned unopened pack",
+        })
+        self.assertEqual(response.status_code, 201)
+        conn = __import__("app.db", fromlist=["get_connection"]).get_connection()
+        try:
+            quantity = conn.execute(
+                "SELECT quantity FROM medicines WHERE id=?", (self.panadol_id,)
+            ).fetchone()["quantity"]
+        finally:
+            conn.close()
+        self.assertEqual(quantity, 19)
+        returns = self.client.get("/sales/1/returns").get_json()["returns"]
+        self.assertEqual(returns[0]["reason"], "Customer returned unopened pack")
+        self.assertEqual(returns[0]["quantity"], 1)
+
+    def test_return_cannot_exceed_unreturned_quantity(self):
+        conn = __import__("app.db", fromlist=["get_connection"]).get_connection()
+        try:
+            item_id = conn.execute(
+                "SELECT id FROM sale_items WHERE sale_id=1"
+            ).fetchone()["id"]
+        finally:
+            conn.close()
+        first = self.client.post("/sales/1/returns", data={
+            "sale_item_id": str(item_id), "quantity": "2", "reason": "Return"
+        })
+        self.assertEqual(first.status_code, 201)
+        second = self.client.post("/sales/1/returns", data={
+            "sale_item_id": str(item_id), "quantity": "1", "reason": "Extra"
+        })
+        self.assertEqual(second.status_code, 400)
+
+    def test_return_rejects_item_from_another_invoice(self):
+        conn = __import__("app.db", fromlist=["get_connection"]).get_connection()
+        try:
+            item_id = conn.execute(
+                "SELECT id FROM sale_items WHERE sale_id=2"
+            ).fetchone()["id"]
+        finally:
+            conn.close()
+        response = self.client.post("/sales/1/returns", data={
+            "sale_item_id": str(item_id), "quantity": "1", "reason": "Wrong invoice"
+        })
+        self.assertEqual(response.status_code, 400)
+
+    def test_returns_endpoints_require_login(self):
+        self.client.get("/logout", follow_redirects=True)
+        self.assertIn(self.client.get("/sales/1/returns").status_code, (302, 401))
+        self.assertIn(self.client.post("/sales/1/returns", data={}).status_code, (302, 401))
