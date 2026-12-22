@@ -3,6 +3,7 @@ import os
 from datetime import date, timedelta
 from functools import wraps
 import sqlite3
+from app.time_utils import pharmacy_today
 
 import click
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
@@ -173,7 +174,7 @@ def dashboard():
     if session.get("role") == "user":
         return _customer_dashboard(view=request.args.get("view", "medicines"))
     
-    today = date.today()
+    today = pharmacy_today()
     today_str = today.isoformat()
     soon_str = (today + timedelta(days=30)).isoformat()
     week_start = today - timedelta(days=6)
@@ -284,14 +285,6 @@ def dashboard():
         expiring_count=int(expiring_count),
         recent_sales=recent_sales,
     )
-@auth_bp.route("/")
-@login_required
-def dashboard():
-    if session.get("role") == "user":
-        return _customer_dashboard(view=request.args.get("view", "medicines"))
-
-    # ... keep all your existing admin dashboard code exactly as-is ...
-
 
 def _customer_dashboard(view="medicines"):
     cart = session.get("cart", {})  # {medicine_id_str: quantity}
