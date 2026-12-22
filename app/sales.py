@@ -158,3 +158,90 @@ def format_receipt(receipt, width=46):
             f"{'Tax':<35}{receipt['tax_amount']:>11.2f}",
             f"{'GRAND TOTAL':<35}{receipt['total']:>11.2f}", line]
     return "\n".join(out)
+
+
+class InvalidReturnError(ValueError):
+    """The requested return is invalid or exceeds the purchased quantity."""
+
+
+def return_sale_item(sale_id, sale_item_id, quantity, reason, returned_by=None):
+    """Record a partial/full item return and restore stock atomically."""
+    if not _is_int(sale_id) or sale_id <= 0:
+        raise InvalidReturnError("A valid sale ID is required.")
+    if not _is_int(sale_item_id) or sale_item_id <= 0:
+        raise InvalidReturnError("A valid sale item ID is required.")
+    if not _is_int(quantity) or quantity <= 0:
+        raise InvalidReturnError("Return quantity must be a positive whole number.")
+    reason = (reason or "").strip()
+    if not reason or len(reason) > 500:
+        raise InvalidReturnError("Provide a return reason (maximum 500 characters).")
+
+    conn = get_connection()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+
+        sale = conn.execute(
+            "SELECT 1 FROM sales WHERE id=?",
+            (sale_id,),
+        ).fetchone()
+
+        if sale is None:
+            raise SaleNotFoundError(f"Sale {sale_id} not found")
+
+        item = conn.execute(
+            """SELECT si.id, si.medicine_id, si.quantity, m.name
+               FROM sale_items si JOIN medicines m ON m.id=si.medicine_id
+               WHERE si.id=? AND si.sale_id=?""",
+            (sale_item_id, sale_id),
+        ).fetchone()
+
+        if item is None:
+            raise InvalidReturnError("This item does not belong to the selected sale.")
+
+        returned = conn.execute(
+            "SELECT COALESCE(SUM(quantity), 0) FROM sale_returns WHERE sale_item_id=?",
+            (sale_item_id,),
+        ).fetchone()[0]
+
+        remaining = item["quantity"] - returned
+        if quantity > remaining:
+            raise InvalidReturnError(
+                f"Only {remaining} unit(s) remain eligible for return."
+            )
+
+        return_id = conn.execute(
+            """INSERT INTO sale_returns
+               (sale_id, sale_item_id, quantity, reason, returned_by)
+               VALUES (?, ?, ?, ?, ?)""",
+            (sale_id, sale_item_id, quantity, reason, returned_by),
+        ).lastrowid
+
+        adjust_quantity(item["medicine_id"], quantity, conn=conn, allow_inactive=True)
+        conn.commit()
+        return return_id
+
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def get_sale_returns(sale_id):
+    """List return records for an invoice, including the returned medicine name."""
+    conn = get_connection()
+    try:
+        if conn.execute("SELECT 1 FROM sales WHERE id=?", (sale_id,)).fetchone() is None:
+            raise SaleNotFoundError(f"Sale {sale_id} not found")
+        rows = conn.execute(
+            """SELECT sr.id, sr.sale_item_id, sr.quantity, sr.reason, sr.created_at,
+                      m.name AS medicine_name
+               FROM sale_returns sr
+               JOIN sale_items si ON si.id=sr.sale_item_id
+               JOIN medicines m ON m.id=si.medicine_id
+               WHERE sr.sale_id=? ORDER BY sr.id""",
+            (sale_id,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        conn.close()
