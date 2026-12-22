@@ -10,6 +10,15 @@ from tests.helpers import DatabaseTestCase
 
 
 class SalesManagementTests(DatabaseTestCase):
+    def test_sales_summary_reports_gross_revenue_before_returns(self):
+    	response = self.client.get("/sales/reports/summary")
+
+    	self.assertEqual(response.status_code, 200)
+    	data = response.get_json()
+
+    	self.assertEqual(data["transactions"], 2)
+    	self.assertAlmostEqual(data["revenue"], 155.0)
+
     def setUp(self):
         super().setUp()
         self.app = create_app({"TESTING": True, "SECRET_KEY": "test-secret"})

@@ -210,15 +210,14 @@ def sales_history():
     finally:
         conn.close()
 
-
-@sales_bp.get("/export.csv")
-@login_required
-
 def safe_cell(value):
     # Prevent spreadsheet applications from executing formula-like values.
     if isinstance(value, str) and value.startswith(("=", "+", "-", "@", "\t", "\r")):
         return "'" + value
     return value
+
+@sales_bp.get("/export.csv")
+@login_required
 
 def export_sales_csv():
     """Export filtered sales history for reconciliation and bookkeeping."""
@@ -266,7 +265,7 @@ def export_sales_csv():
 @sales_bp.get("/reports/summary")
 @login_required
 def sales_summary_report():
-    """Return revenue, transaction count, average sale, discounts, and tax."""
+    """Return gross revenue and sales metrics before accounting for returns."""
     try:
         where, params = _filtered_sales()
     except ValueError as exc:
