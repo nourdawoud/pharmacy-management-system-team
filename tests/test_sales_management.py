@@ -184,3 +184,28 @@ class SalesManagementTests(DatabaseTestCase):
         self.client.get("/logout", follow_redirects=True)
         self.assertIn(self.client.get("/sales/1/returns").status_code, (302, 401))
         self.assertIn(self.client.post("/sales/1/returns", data={}).status_code, (302, 401))
+
+
+    def test_csv_export_escapes_spreadsheet_formula_prefixes(self):
+        from app.db import get_connection
+
+        conn = get_connection()
+        try:
+            conn.execute(
+                "UPDATE sale_details SET customer_name=? WHERE sale_id=1",
+                ("=HYPERLINK('https://example.com')",),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        response = self.client.get("/sales/export.csv")
+        rows = list(csv.reader(StringIO(response.get_data(as_text=True))))
+        self.assertEqual(rows[1][2], "'=HYPERLINK('https://example.com')")
+
+    def test_top_products_report_rejects_invalid_date(self):
+        response = self.client.get("/sales/reports/top-products?start_date=not-a-date")
+        self.assertEqual(response.status_code, 400)
+
+    def test_history_caps_page_size(self):
+        data = self.client.get("/sales/history?per_page=100000").get_json()
+        self.assertEqual(data["per_page"], 100)
