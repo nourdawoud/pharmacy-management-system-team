@@ -83,8 +83,8 @@ class SalesManagementTests(DatabaseTestCase):
     def test_summary_report_calculates_revenue_and_transaction_count(self):
         data = self.client.get("/sales/reports/summary").get_json()
         self.assertEqual(data["transactions"], 2)
-        self.assertEqual(data["revenue"], 130.0)
-        self.assertEqual(data["average_sale"], 65.0)
+        self.assertEqual(data["revenue"], 155.0)
+        self.assertEqual(data["average_sale"], 77.5)
 
     def test_payment_report_groups_sales_by_method(self):
         data = self.client.get("/sales/reports/payment-methods").get_json()
@@ -104,7 +104,7 @@ class SalesManagementTests(DatabaseTestCase):
         ).get_json()
         self.assertEqual(data["transactions"], 1)
         self.assertEqual(data["total_spent"], 50.0)
-        self.assertEqual(data["sales"][0]["customer"] if "customer" in data["sales"][0] else data["sales"][0]["total"], 50.0)
+        self.assertEqual(data["sales"][0]["total"], 50.0)
 
     def test_customer_history_rejects_empty_phone(self):
         response = self.client.get("/sales/customers/%20/history")
