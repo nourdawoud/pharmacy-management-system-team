@@ -360,3 +360,41 @@ def customer_sales_history(phone):
         )
     finally:
         conn.close()
+
+
+@sales_bp.post("/<int:sale_id>/returns")
+@login_required
+def create_return(sale_id):
+    """Accept an authenticated return request and restore returned units to stock."""
+    from app.sales import InvalidReturnError, return_sale_item
+
+    try:
+        item_id = int(request.form.get("sale_item_id", ""))
+        quantity = int(request.form.get("quantity", ""))
+        return_id = return_sale_item(
+            sale_id, item_id, quantity,
+            request.form.get("reason", ""),
+            returned_by=session.get("user_id"),
+        )
+    except (ValueError, TypeError, InvalidReturnError) as exc:
+        return jsonify(error=str(exc)), 400
+    except SaleNotFoundError as exc:
+        return jsonify(error=str(exc)), 404
+    return jsonify(
+        message="Return recorded and stock restored.",
+        return_id=return_id,
+        sale_id=sale_id,
+    ), 201
+
+
+@sales_bp.get("/<int:sale_id>/returns")
+@login_required
+def list_returns(sale_id):
+    """Show the return audit trail for one invoice."""
+    from app.sales import get_sale_returns
+
+    try:
+        returns = get_sale_returns(sale_id)
+    except SaleNotFoundError as exc:
+        return jsonify(error=str(exc)), 404
+    return jsonify(sale_id=sale_id, returns=returns)
