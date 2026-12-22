@@ -3,6 +3,7 @@ import os
 from datetime import date, datetime, timedelta, timezone
 from functools import wraps
 import sqlite3
+from app.time_utils import pharmacy_today
 
 import click
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
@@ -171,6 +172,9 @@ def register():
 @auth_bp.route("/")
 @login_required
 def dashboard():
+    if session.get("role") == "user":
+        return _customer_dashboard(view=request.args.get("view", "medicines"))
+    
     today = pharmacy_today()
     today_str = today.isoformat()
     soon_str = (today + timedelta(days=30)).isoformat()
@@ -298,3 +302,168 @@ def dashboard():
         expiring_count=int(expiring_count),
         recent_sales=recent_sales,
     )
+
+def _customer_dashboard(view="medicines"):
+    cart = session.get("cart", {})  # {medicine_id_str: quantity}
+    cart_count = sum(cart.values())
+    conn = get_connection()
+    try:
+        medicines = conn.execute(
+            """SELECT id, name, category, price, quantity
+               FROM medicines
+               WHERE is_active = 1
+               ORDER BY name ASC"""
+        ).fetchall()
+
+        cart_items = []
+        cart_total = 0.0
+        if cart:
+            ids = [int(mid) for mid in cart.keys()]
+            placeholders = ",".join("?" for _ in ids)
+            rows = conn.execute(
+                f"SELECT id, name, category, price, quantity FROM medicines WHERE id IN ({placeholders}) AND is_active = 1",
+                ids,
+            ).fetchall()
+            for r in rows:
+                qty = int(cart.get(str(r["id"]), 0))
+                if qty > 0:
+                    line_total = float(r["price"]) * qty
+                    cart_total += line_total
+                    cart_items.append({
+                        "id": r["id"],
+                        "name": r["name"],
+                        "category": r["category"],
+                        "price": float(r["price"]),
+                        "qty": qty,
+                        "line_total": line_total,
+                    })
+
+        orders = conn.execute(
+            """SELECT s.id, s.sale_date, s.total, COUNT(si.id) AS items
+               FROM sales s
+               LEFT JOIN sale_items si ON si.sale_id = s.id
+               WHERE s.user_id = ?
+               GROUP BY s.id
+               ORDER BY datetime(s.sale_date) DESC, s.id DESC""",
+            (session["user_id"],),
+        ).fetchall()
+    finally:
+        conn.close()
+
+    return render_template(
+        "customer_dashboard.html",
+        username=session.get("username"),
+        view=view if view in ("medicines", "cart", "history") else "medicines",
+        medicines=medicines,
+        cart_items=cart_items,
+        cart_total=cart_total,
+        cart_count=cart_count,
+        orders=orders,
+    )
+
+
+@auth_bp.route("/cart/add/<int:medicine_id>", methods=["POST"])
+@login_required
+def cart_add(medicine_id):
+    cart = dict(session.get("cart", {}))
+    key = str(medicine_id)
+    cart[key] = cart.get(key, 0) + 1
+    session["cart"] = cart
+    flash("Added to cart.", "success")
+    return redirect(url_for("auth.dashboard", view="medicines"))
+
+
+@auth_bp.route("/cart/remove/<int:medicine_id>", methods=["POST"])
+@login_required
+def cart_remove(medicine_id):
+    cart = dict(session.get("cart", {}))
+    cart.pop(str(medicine_id), None)
+    session["cart"] = cart
+    flash("Removed from cart.", "info")
+    return redirect(url_for("auth.dashboard", view="cart"))
+
+@auth_bp.route("/cart/qty/<int:medicine_id>", methods=["POST"])
+@login_required
+def cart_qty(medicine_id):
+    action = request.form.get("action")
+    cart = dict(session.get("cart", {}))
+    key = str(medicine_id)
+    current = int(cart.get(key, 0))
+
+    if action == "inc":
+        conn = get_connection()
+        try:
+            row = conn.execute(
+                "SELECT quantity FROM medicines WHERE id = ? AND is_active = 1",
+                (medicine_id,),
+            ).fetchone()
+        finally:
+            conn.close()
+        stock = int(row["quantity"]) if row else 0
+        if stock <= 0:
+            flash("Medicine is out of stock.", "warning")
+            return redirect(url_for("auth.dashboard", view="cart"))
+        if current + 1 > stock:
+            flash(f"Only {stock} left in stock.", "warning")
+            return redirect(url_for("auth.dashboard", view="cart"))
+        cart[key] = current + 1
+    elif action == "dec":
+        if current - 1 <= 0:
+            cart.pop(key, None)
+        else:
+            cart[key] = current - 1
+
+    session["cart"] = cart
+    return redirect(url_for("auth.dashboard", view="cart"))
+
+@auth_bp.route("/cart/checkout", methods=["POST"])
+@login_required
+def cart_checkout():
+    cart = session.get("cart", {})
+    if not cart:
+        flash("Your cart is empty.", "warning")
+        return redirect(url_for("auth.dashboard", view="cart"))
+
+    conn = get_connection()
+    try:
+        ids = [int(mid) for mid in cart.keys()]
+        placeholders = ",".join("?" for _ in ids)
+        rows = conn.execute(
+            f"SELECT id, name, price, quantity FROM medicines WHERE id IN ({placeholders}) AND is_active = 1",
+            ids,
+        ).fetchall()
+
+        total = 0.0
+        line_items = []
+        for r in rows:
+            qty = int(cart.get(str(r["id"]), 0))
+            if qty <= 0:
+                continue
+            if r["quantity"] < qty:
+                flash(f"Not enough stock for {r['name']}.", "danger")
+                return redirect(url_for("auth.dashboard", view="cart"))
+            subtotal = float(r["price"]) * qty
+            total += subtotal
+            line_items.append((r["id"], qty, float(r["price"]), subtotal))
+
+        cur = conn.execute(
+            "INSERT INTO sales (sale_date, user_id, total) VALUES (datetime('now'), ?, ?)",
+            (session["user_id"], total),
+        )
+        sale_id = cur.lastrowid
+        for med_id, qty, price, subtotal in line_items:
+            conn.execute(
+                "INSERT INTO sale_items (sale_id, medicine_id, quantity, unit_price, line_total) VALUES (?, ?, ?, ?, ?)",
+                (sale_id, med_id, qty, price, subtotal),
+            )
+            conn.execute(
+                "UPDATE medicines SET quantity = quantity - ? WHERE id = ?",
+                (qty, med_id),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+
+    session.pop("cart", None)
+    flash(f"Order INV-{sale_id:05d} placed successfully.", "success")
+    return redirect(url_for("auth.dashboard", view="history"))
