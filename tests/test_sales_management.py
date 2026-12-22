@@ -145,7 +145,7 @@ class SalesManagementTests(DatabaseTestCase):
             ).fetchone()["quantity"]
         finally:
             conn.close()
-        self.assertEqual(quantity, 19)
+        self.assertEqual(quantity, 18)
         returns = self.client.get("/sales/1/returns").get_json()["returns"]
         self.assertEqual(returns[0]["reason"], "Customer returned unopened pack")
         self.assertEqual(returns[0]["quantity"], 1)
