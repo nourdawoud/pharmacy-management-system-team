@@ -145,7 +145,7 @@ class SupplierPurchaseManager:
             )
 
             if arrived:
-                adjust_quantity(medicine_id, quantity, conn=conn)
+                adjust_quantity(medicine_id, quantity, conn=conn, allow_inactive=True)
 
             conn.commit()
             purchase_id = cursor.lastrowid
@@ -175,6 +175,10 @@ class SupplierPurchaseManager:
 
         conn = self._connect()
         try:
+            # Acquire SQLite's write lock before reading/updating the purchase.
+            # The conditional transition is the single winner; competing requests
+            # see stock_updated=1 after the first transaction commits.
+            conn.execute("BEGIN IMMEDIATE")
             purchase = conn.execute(
                 "SELECT * FROM purchases WHERE id = ?",
                 (purchase_id,),
@@ -182,19 +186,22 @@ class SupplierPurchaseManager:
             if not purchase:
                 raise ValueError(f"Purchase ID {purchase_id} not found.")
 
-            if purchase["stock_updated"] == 0:
-                adjust_quantity(purchase["medicine_id"], purchase["quantity"], conn=conn)
-                conn.execute(
-                    """
-                    UPDATE purchases
-                    SET arrived = 1,
-                        stock_updated = 1,
-                        arrived_at = COALESCE(arrived_at, CURRENT_TIMESTAMP)
-                    WHERE id = ?
-                    """,
-                    (purchase_id,),
+            transition = conn.execute(
+                """
+                UPDATE purchases
+                SET arrived = 1,
+                    stock_updated = 1,
+                    arrived_at = COALESCE(arrived_at, CURRENT_TIMESTAMP)
+                WHERE id = ? AND stock_updated = 0
+                """,
+                (purchase_id,),
+            )
+            if transition.rowcount == 1:
+                adjust_quantity(
+                    purchase["medicine_id"], purchase["quantity"],
+                    conn=conn, allow_inactive=True
                 )
-                conn.commit()
+            conn.commit()
 
             row = conn.execute(
                 """

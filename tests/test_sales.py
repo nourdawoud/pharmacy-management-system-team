@@ -33,6 +33,64 @@ class SalesIntegrationTests(DatabaseTestCase):
         finally:
             conn.close()
 
+
+    def test_expired_medicine_is_rejected_without_saving_sale_or_deducting_stock(self):
+        from datetime import date, timedelta
+
+        expired_id = add_medicine({
+            "name": "Expired Test Medicine", "category": "Test",
+            "price": "10", "quantity": "5",
+            "expiry_date": (date.today() - timedelta(days=1)).isoformat(),
+        })
+        with self.assertRaisesRegex(InvalidSaleError, "Cannot sell expired medicine"):
+            create_sale([{"medicine_id": expired_id, "quantity": 2}])
+
+        conn = db.get_connection()
+        try:
+            self.assertEqual(conn.execute(
+                "SELECT quantity FROM medicines WHERE id = ?", (expired_id,)
+            ).fetchone()["quantity"], 5)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM sales").fetchone()[0], 0)
+        finally:
+            conn.close()
+
+    def test_mixed_basket_with_expired_medicine_rolls_back_entire_sale(self):
+        from datetime import date, timedelta
+
+        expired_id = add_medicine({
+            "name": "Expired Test Medicine", "category": "Test",
+            "price": "10", "quantity": "5",
+            "expiry_date": (date.today() - timedelta(days=1)).isoformat(),
+        })
+        with self.assertRaisesRegex(InvalidSaleError, "Cannot sell expired medicine"):
+            create_sale([
+                {"medicine_id": self.medicine_id, "quantity": 2},
+                {"medicine_id": expired_id, "quantity": 1},
+            ])
+
+        conn = db.get_connection()
+        try:
+            self.assertEqual(conn.execute(
+                "SELECT quantity FROM medicines WHERE id = ?", (self.medicine_id,)
+            ).fetchone()["quantity"], 10)
+            self.assertEqual(conn.execute(
+                "SELECT quantity FROM medicines WHERE id = ?", (expired_id,)
+            ).fetchone()["quantity"], 5)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM sales").fetchone()[0], 0)
+        finally:
+            conn.close()
+
+    def test_medicine_expiring_today_can_be_sold(self):
+        from datetime import date
+
+        today_id = add_medicine({
+            "name": "Expires Today Medicine", "category": "Test",
+            "price": "10", "quantity": "5",
+            "expiry_date": date.today().isoformat(),
+        })
+        sale_id = create_sale([{"medicine_id": today_id, "quantity": 1}])
+        self.assertEqual(get_receipt(sale_id)["total"], 10.0)
+
     def test_sale_saves_receipt_and_deducts_stock(self):
         sale_id = create_sale([{"medicine_id": self.medicine_id, "quantity": 2}])
         receipt = get_receipt(sale_id)
@@ -73,3 +131,20 @@ class SalesIntegrationTests(DatabaseTestCase):
     def test_missing_receipt_returns_not_found(self):
         with self.assertRaises(SaleNotFoundError):
             get_receipt(999999)
+
+    def test_checkout_receipt_is_not_opened_automatically(self):
+        from pathlib import Path
+
+        sales_script = (
+            Path(__file__).resolve().parents[1] / "static" / "js" / "sales.js"
+        ).read_text(encoding="utf-8")
+
+        # A successful checkout should show its confirmation toast only.
+        self.assertNotIn("showInvoice(sale)", sales_script)
+        self.assertNotIn("showInvoice(ls)", sales_script)
+
+        # Users must still be able to open or print receipts manually.
+        self.assertIn(
+            "showInvoice(s, b.getAttribute('data-action') === 'print')",
+            sales_script,
+        )
