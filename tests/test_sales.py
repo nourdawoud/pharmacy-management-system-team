@@ -148,3 +148,65 @@ class SalesIntegrationTests(DatabaseTestCase):
             "showInvoice(s, b.getAttribute('data-action') === 'print')",
             sales_script,
         )
+
+
+    def test_percentage_discount_and_tax_are_calculated_correctly(self):
+        sale_id = create_sale(
+            [{"medicine_id": self.medicine_id, "quantity": 2}],
+            discount_value=10,
+            discount_type="percent",
+            apply_tax=True,
+            tax_rate=14,
+        )
+        receipt = get_receipt(sale_id)
+        self.assertEqual(receipt["subtotal"], 50.0)
+        self.assertEqual(receipt["discount_amount"], 5.0)
+        self.assertEqual(receipt["tax_amount"], 6.3)
+        self.assertEqual(receipt["total"], 51.3)
+
+    def test_fixed_discount_is_applied_before_tax(self):
+        sale_id = create_sale(
+            [{"medicine_id": self.medicine_id, "quantity": 2}],
+            discount_value=5,
+            discount_type="amount",
+            apply_tax=True,
+            tax_rate=10,
+        )
+        receipt = get_receipt(sale_id)
+        self.assertEqual(receipt["discount_amount"], 5.0)
+        self.assertEqual(receipt["tax_amount"], 4.5)
+        self.assertEqual(receipt["total"], 49.5)
+
+    def test_discount_cannot_exceed_subtotal(self):
+        with self.assertRaisesRegex(InvalidSaleError, "Discount cannot exceed"):
+            create_sale(
+                [{"medicine_id": self.medicine_id, "quantity": 1}],
+                discount_value=26,
+            )
+        self.assertEqual(self.stock(), 10)
+
+    def test_percentage_discount_cannot_exceed_one_hundred(self):
+        with self.assertRaisesRegex(InvalidSaleError, "cannot exceed 100"):
+            create_sale(
+                [{"medicine_id": self.medicine_id, "quantity": 1}],
+                discount_value=101,
+                discount_type="percent",
+            )
+        self.assertEqual(self.stock(), 10)
+
+    def test_invalid_payment_method_is_rejected(self):
+        with self.assertRaisesRegex(InvalidSaleError, "valid payment method"):
+            create_sale(
+                [{"medicine_id": self.medicine_id, "quantity": 1}],
+                payment_method="cheque",
+            )
+        self.assertEqual(self.stock(), 10)
+
+    def test_invalid_tax_rate_is_rejected(self):
+        with self.assertRaisesRegex(InvalidSaleError, "Tax rate must be between"):
+            create_sale(
+                [{"medicine_id": self.medicine_id, "quantity": 1}],
+                apply_tax=True,
+                tax_rate=101,
+            )
+        self.assertEqual(self.stock(), 10)
