@@ -1,5 +1,6 @@
 """Web routes and pages for Sales & Billing."""
-from flask import Blueprint, Response, current_app, flash, jsonify, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, Response, current_app, flash, jsonify, redirect, render_template, request, session, url_for
+from app.time_utils import pharmacy_today, local_day_utc_bounds, utc_timestamp_bounds
 from app.auth import login_required
 from app.db import get_connection
 from app.medicines import InsufficientStockError, MedicineNotFoundError
@@ -723,3 +724,10 @@ def sales_overview_report():
         return jsonify(overview=dict(row))
     finally:
         conn.close()
+@sales_bp.before_request
+def require_staff():
+    if session.get("role") != "admin":
+        if "user_id" not in session:
+            return redirect(url_for("auth.login"))
+        abort(403)
+
