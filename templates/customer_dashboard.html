@@ -54,7 +54,7 @@
         display: flex;
         flex-direction: column;
       }
-      .topbar {
+      .shop-topbar {
         background: #fff;
         border-bottom: 1px solid #ece8f6;
         padding: 14px 28px;
@@ -103,7 +103,7 @@
       <!-- Main Column -->
       <div class="main-area">
         <!-- Top Header -->
-        <header class="topbar">
+        <header class="shop-topbar">
           <div class="d-flex align-items-center gap-2">
             <span class="text-muted small">Welcome,</span>
             <span class="fw-semibold">{{ username }}</span>
@@ -191,7 +191,7 @@
               </div>
             </div>
             {% else %}
-            <p class="text-muted">No medicines are currently available.</p>
+            <p class="text-muted">{% if search_query %}No medicines match "{{ search_query }}".{% else %}No medicines are currently available.{% endif %}</p>
             {% endfor %}
           </div>
 
