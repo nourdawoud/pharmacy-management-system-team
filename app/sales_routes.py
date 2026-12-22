@@ -5,7 +5,6 @@ from app.auth import login_required
 from app.db import get_connection
 from app.medicines import InsufficientStockError, MedicineNotFoundError
 from app.sales import InvalidSaleError, SaleNotFoundError, create_sale, format_receipt, get_receipt
-from app.time_utils import pharmacy_today, local_day_utc_bounds
 
 sales_bp = Blueprint("sales", __name__, url_prefix="/sales")
 
@@ -214,6 +213,13 @@ def sales_history():
 
 @sales_bp.get("/export.csv")
 @login_required
+
+def safe_cell(value):
+    # Prevent spreadsheet applications from executing formula-like values.
+    if isinstance(value, str) and value.startswith(("=", "+", "-", "@", "\t", "\r")):
+        return "'" + value
+    return value
+
 def export_sales_csv():
     """Export filtered sales history for reconciliation and bookkeeping."""
     import csv
@@ -241,12 +247,6 @@ def export_sales_csv():
         "Invoice", "Date", "Customer", "Phone", "Payment method",
         "Subtotal", "Discount", "Tax", "Total",
     ])
-
-    def safe_cell(value):
-        # Spreadsheet applications may execute cells beginning with formula markers.
-        if isinstance(value, str) and value.startswith(("=", "+", "-", "@", "\t", "\r")):
-            return "'" + value
-        return value
 
     for row in rows:
         writer.writerow([
@@ -461,9 +461,14 @@ def export_sale_items_csv():
     writer.writerow(["Invoice", "Date", "Medicine", "Category", "Quantity", "Unit price", "Line total"])
     for row in rows:
         writer.writerow([
-            f"INV-{row['id']:05d}", row["sale_date"], row["name"],
-            row["category"], row["quantity"], row["unit_price"], row["line_total"],
-        ])
+    f"INV-{row['id']:05d}",
+    safe_cell(row["sale_date"]),
+    safe_cell(row["name"]),
+    safe_cell(row["category"]),
+    row["quantity"],
+    row["unit_price"],
+    row["line_total"],
+])
     return Response(
         output.getvalue(), mimetype="text/csv",
         headers={"Content-Disposition": "attachment; filename=sales-items.csv"},

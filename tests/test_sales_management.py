@@ -38,6 +38,29 @@ class SalesManagementTests(DatabaseTestCase):
             "username": "admin", "password": "test-password"
         }, follow_redirects=True)
 
+    def test_sale_items_csv_escapes_medicine_name_and_category(self):
+        from app.db import get_connection
+
+        conn = get_connection()
+        try:
+            conn.execute(
+                "UPDATE medicines SET name=?, category=? WHERE id=?",
+                ("=HYPERLINK('https://example.com')", "@SUM(A1:A2)", self.panadol_id),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        response = self.client.get("/sales/export/items.csv")
+
+        self.assertEqual(response.status_code, 200)
+        rows = list(csv.reader(StringIO(response.get_data(as_text=True))))
+
+        exported_rows = [row for row in rows[1:] if row[2].startswith("'=")]
+        self.assertTrue(exported_rows)
+        self.assertEqual(exported_rows[0][2], "'=HYPERLINK('https://example.com')")
+        self.assertEqual(exported_rows[0][3], "'@SUM(A1:A2)")
+
     def test_history_returns_paginated_invoice_summaries(self):
         response = self.client.get("/sales/history?per_page=1&page=1")
         self.assertEqual(response.status_code, 200)
